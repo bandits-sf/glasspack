@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Glasspack in a small game loop</title>
+<style>body{font:18px/1.5 system-ui;margin:10vh auto;max-width:32em;padding:0 1em}button{font:inherit;padding:.5em 1em}</style>
+<h1>Your physics, Glasspack's sound</h1>
+<p><button id="go">Start</button></p>
+<p>Hold the up arrow for gas and the down arrow for the brake.</p>
+<p id="out">Off</p>
+<script type="module">
+import { createEngine } from '../dist/glasspack.js'
+
+const RATIOS = [0, 190, 125, 90, 70, 57] // rpm for each m/s, by gear
+const IDLE = 800, REDLINE = 6200, held = {}
+addEventListener('keydown', (e) => { held[e.key] = true })
+addEventListener('keyup', (e) => { held[e.key] = false })
+
+document.getElementById('go').onclick = async ({ target }) => {
+  target.disabled = true
+  const audio = new AudioContext({ sampleRate: 48000 })
+  const engine = await createEngine(audio, 'v8')
+  engine.output.connect(audio.destination)
+  engine.start()
+
+  let speed = 0, gear = 1, last = performance.now()
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now
+    const throttle = held.ArrowUp ? 1 : 0, brake = held.ArrowDown ? 1 : 0
+    speed = Math.max(0, speed + (throttle * 9 / gear - brake * 10 - 0.4 - 0.002 * speed ** 2) * dt)
+    if (speed * RATIOS[gear] > REDLINE * 0.97 && gear < 5) gear++
+    if (gear > 1 && speed * RATIOS[gear - 1] < REDLINE * 0.6) gear--
+    const rpm = Math.max(IDLE + throttle * 900, speed * RATIOS[gear]) // the clutch slips when moving off
+    engine.follow({ rpm, throttle, speed, gear: speed > 0.5 ? gear : 0 })
+    document.getElementById('out').textContent = `${Math.round(rpm)} rpm, gear ${gear}, ${Math.round(speed * 3.6)} km/h`
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
+</script>

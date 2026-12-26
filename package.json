@@ -1,0 +1,20 @@
+{
+  "name": "glasspack",
+  "version": "0.1.0",
+  "description": "Live engine sound for games. 27 engines in one file, computed as you play, with no recordings.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/glasspack.d.ts", "default": "./dist/glasspack.js" } },
+  "types": "./dist/glasspack.d.ts",
+  "files": ["dist", "AGENTS.md"],
+  "devDependencies": { "playwright": "^1.50.0" },
+  "sideEffects": false,
+  "scripts": {
+    "build": "node web/build.mjs",
+    "check": "node check/core.mjs && node check/web.mjs && node check/facts.mjs",
+    "start": "npx --yes serve -l 4173 ."
+  },
+  "homepage": "https://glasspack.vercel.app",
+  "repository": { "type": "git", "url": "git+https://github.com/bandits-sf/glasspack.git" },
+  "keywords": ["engine", "sound", "audio", "web-audio", "game", "car", "synthesis", "wasm"]
+}
