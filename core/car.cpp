@@ -131,6 +131,7 @@ struct alignas(16) Car {
     double glow, group;      // crackle: heat of the exhaust 0..1, s left in this group of bangs
     bool lively;             // fuel is coming in this group
     bool explosive;          // it burns outside, see afterfire in engine.h
+    bool charged;            // it has a turbo or a supercharger
     int burns, slot;         // of the first turns, to choose which cylinders miss
     bool miss;
     Chance chance, startChance;
@@ -329,7 +330,8 @@ struct alignas(16) Car {
         sinceBeat -= beat;
         chance(); // unused, but the original draws here
         if (!limiter && rpm > most) limiter = true, hold = 1440;
-        else if (hold < 0 && rpm < most * .98) limiter = false;
+        // A large supercharger can stop the crank within those two cycles, so there the spark comes back sooner.
+        else if (rpm < most * (hold < 0 ? .98 : charged ? .85 : 0)) limiter = false;
     }
     // Lift-off after a hard pull. Fuel comes in short uneven puffs, and the effect fades as the exhaust cools. Returns the
     // throttle left open, 0 when there is nothing to do.
@@ -439,7 +441,9 @@ struct alignas(16) Car {
         idling(on);
         dead = ignition == Running && rpm < idle * .25 ? dead + dt : 0;
         if (dead > .3) ignition = Off, start(); // stalled. The rest of this step and the next ones run it down.
-        plate = opening(ignition == Off ? 0 : smaller(larger(ask, leak), lid));
+        // With a charger the throttle shuts for an upshift, as when a driver lifts. That is what sets off the blowoff valve.
+        const bool lifted = charged && shift.active && shift.up && !shift.lit;
+        plate = opening(ignition == Off || lifted ? 0 : smaller(larger(ask, leak), lid));
 
         double push = 0;
         if (starting) grip = 0, push = crank(w);
@@ -508,10 +512,12 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     for (int i = 0; i < CarFieldCount; i++) c->f[i] = data[1 + i];
     const float *s = spec + 2;
     c->litres = s[litres], c->idle = s[idleRpm], c->redline = s[redlineRpm], c->cylinders = int(spec[1]);
-    c->explosive = s[afterfire] > 0;
+    c->explosive = s[afterfire] > 0, c->charged = s[charger] >= .5f;
     c->peak = levels[4], c->dt = Step / double(rate), c->top = int(c->f[gears]);
-    // The car weighs what gives the first-gear pull asked for, less 17% for friction.
-    c->weight = (c->peak * c->per(1)) / Rpm / c->f[pull] / .83;
+    // The car weighs what gives the first-gear pull asked for, less 17% for friction. A charger adds torque, not weight,
+    // so it is weighed without one. An engine that hardly runs like that counts for a part of what it makes with it.
+    const double plain = larger(levels[5], levels[4] / (1 + 2 * s[boostBar]));
+    c->weight = (plain * c->per(1)) / Rpm / c->f[pull] / .83;
     c->asked.mask = ENGINE_ALL, c->asked.automatic = c->firing = true, c->used = Step;
     c->clutch = c->lid = c->spark = c->feed = 1, c->hunt = FirstOpening, c->slot = -1;
     c->rest = c->valve = c->plate = IdleAir;

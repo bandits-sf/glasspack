@@ -10,7 +10,7 @@ A glasspack is a muffler with a perforated tube wrapped in glass fibre. The muff
 
 ## Use it on the web
 
-Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 55 KB when compressed.
+Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 61 KB when compressed.
 
 ```js
 import { createEngine } from './glasspack.js'
@@ -60,6 +60,30 @@ Every engine can backfire when the driver lets go of the gas at high revs. The f
 ```js
 const engine = await createEngine(audio, { base: 'v8-flat', afterfire: 0.6 })
 ```
+
+Every engine can have a turbo or a supercharger. They are off in all 27, and each engine comes with a size that fits. They are computed like the rest: they press air into the engine, which raises the torque, and their sounds follow from that air.
+
+```js
+const engine = await createEngine(audio, { base: 'inline-6', charger: 1, boostBar: 1.2 })
+```
+
+| `charger` | |
+|---|---|
+| `1` turbo | Spun up by the exhaust, so it comes in late. Whistle, blowoff, flutter and a softer exhaust. |
+| `2` centrifugal supercharger | The same wheel on a belt. The whistle follows the revs, and boost is there only at the top. |
+| `3` Roots supercharger | Rotors on a belt. They whine, louder with boost, and pull from low revs. |
+
+| | |
+|---|---|
+| `boostBar` | Boost at full load. A small wheel or small rotors may not reach it. |
+| `wheelMm` | Size of the wheel or rotors. Larger is lower in tone. A larger turbo comes in later and flutters more easily. |
+| `reliefMm` | Blowoff valve. A small one flutters as it blows, and with `0` there is none, only flutter. Not for Roots, which has its own. |
+| `reliefVent` | `1` blows off into the open, `0` back into the intake, which is quieter. |
+| `chargeL` | Volume before the throttle. Larger flutters slower. |
+| `snorkelM` | Inlet pipe. Longer gives the rush a deeper note. |
+| `whistle`, `boostNoise` | Loudness of whistle or whine, and of rush, blowoff and flutter. |
+
+Blowoff and flutter come when the throttle shuts, so send the real pedal. All of it is heard as part of the intake.
 
 The Tune panel on the [demo page](https://glasspack.vercel.app) sets all of this by ear, and copies the result as code or as a link.
 

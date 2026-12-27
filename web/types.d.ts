@@ -20,8 +20,8 @@ export interface CarRecord {
   engine: Dimensions
   cylinders: Cylinder[]
   driving: Driving
-  /** Loudness of each part by sample rate. Leave it out for a new engine and it is measured. */
-  levels?: Record<string, Record<'exhaust' | 'intake' | 'block' | 'air' | 'torque', number>>
+  /** Loudness of each part and peak torque by sample rate, unboosted: without the turbo or supercharger, if it has one. Leave it out for a new engine and it is measured. */
+  levels?: Record<string, Record<'exhaust' | 'intake' | 'block' | 'air' | 'torque', number> & { unboosted?: number }>
 }
 /** A name, a whole record, or a base with any field changed: { base: 'v8', litres: 6.2 } */
 export type Car = EngineName | CarRecord | ({ base?: EngineName; cylinders?: Cylinder[] } & Partial<Dimensions> & Partial<Driving>)

@@ -99,9 +99,9 @@ export interface Dimensions {
   ductM: number
   /** Bore of that pipe. 30 to 160 mm. */
   ductMm: number
-  /** Airbox volume. Larger gives a deeper, quieter induction note. 0.5 to 30 L. */
+  /** Airbox volume. Larger gives a deeper, quieter induction note. A turbo or supercharger has an open filter instead. 0.5 to 30 L. */
   airboxL: number
-  /** Inlet pipe of the airbox. With the box volume it sets the induction roar. 0.05 to 1.5 m. */
+  /** Inlet pipe of the airbox. With the box volume it sets the induction roar. With a turbo or supercharger it leads there, and longer gives the rush a deeper note. 0.05 to 1.5 m. */
   snorkelM: number
   /** Bore of the inlet pipe. Wider is louder and higher. 30 to 200 mm. */
   snorkelMm: number
@@ -139,6 +139,22 @@ export interface Dimensions {
   afterfireHz: number
   /** How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts. 0 to 2 ratio. */
   afterfireRing: number
+  /** 0 is none. 1 is a turbo: it comes in late, whistles and softens the exhaust. 2 is a centrifugal supercharger: it whistles with the revs and pulls hardest at the top. 3 is a Roots supercharger: it whines and pulls from low revs. 0 to 3 kind. */
+  charger: number
+  /** Boost of the turbo or supercharger at full load, for a centrifugal one at the redline. More is stronger, and louder when it lets go. A small wheel or small rotors may not reach it. 0.1 to 2.5 bar. */
+  boostBar: number
+  /** Diameter of the turbo wheel, or of the wheel or rotors of a supercharger. Larger sings lower. A larger turbo is slower to spin up and flutters more easily. 30 to 120 mm. */
+  wheelMm: number
+  /** Volume of the pipes and cooler between turbo or supercharger and throttle. Larger flutters slower and builds boost later. 1 to 40 L. */
+  chargeL: number
+  /** Blowoff valve bore. It lets the turbo pressure out when the throttle shuts. Small ones flutter first, 0 is no valve and flutters most. A Roots supercharger has a valve of its own instead. 0 to 80 mm. */
+  reliefMm: number
+  /** Where the turbo's blowoff valve leads: 0 back into the intake, quieter, 1 into the open. Not for a Roots supercharger. 0 to 1 0..1. */
+  reliefVent: number
+  /** Loudness of the whistle of a turbo, or the whine of a supercharger. 0 to 3 ratio. */
+  whistle: number
+  /** Loudness of the air in a turbo or supercharger: rush, blowoff and flutter. 0 to 3 ratio. */
+  boostNoise: number
 }
 /** The car around the engine: weight, gears, limiter, crackle. */
 export interface Driving {
@@ -203,8 +219,8 @@ export interface CarRecord {
   engine: Dimensions
   cylinders: Cylinder[]
   driving: Driving
-  /** Loudness of each part by sample rate. Leave it out for a new engine and it is measured. */
-  levels?: Record<string, Record<'exhaust' | 'intake' | 'block' | 'air' | 'torque', number>>
+  /** Loudness of each part and peak torque by sample rate, unboosted: without the turbo or supercharger, if it has one. Leave it out for a new engine and it is measured. */
+  levels?: Record<string, Record<'exhaust' | 'intake' | 'block' | 'air' | 'torque', number> & { unboosted?: number }>
 }
 /** A name, a whole record, or a base with any field changed: { base: 'v8', litres: 6.2 } */
 export type Car = EngineName | CarRecord | ({ base?: EngineName; cylinders?: Cylinder[] } & Partial<Dimensions> & Partial<Driving>)

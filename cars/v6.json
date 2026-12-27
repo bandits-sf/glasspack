@@ -68,7 +68,15 @@
     "afterfire": 0,
     "afterfireMs": 4,
     "afterfireHz": 3000,
-    "afterfireRing": 1
+    "afterfireRing": 1,
+    "charger": 0,
+    "boostBar": 0.8,
+    "wheelMm": 78,
+    "chargeL": 6.3,
+    "reliefMm": 37,
+    "reliefVent": 1,
+    "whistle": 1,
+    "boostNoise": 1
   },
   "cylinders": [
     { "angle": 0, "side": 0, "headerM": 0.2, "runnerM": 0.36, "charge": 1.03, "place": -1 },
