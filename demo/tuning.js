@@ -60,10 +60,25 @@ export function start(base) {
 }
 export const plain = (base) => ({ base, name: '', set: {}, raw: {} })
 export const changed = (design) => Object.keys(design.set).length + Object.keys(design.raw).length > 0
-export const value = (design, id) => design.set[id] ?? start(design.base)[id]
+// A larger engine comes with a wider tailpipe and a heavier flywheel, unless those are set too. As in toCar().
+const grown = { tailMm: ['tailMm', Math.sqrt], flywheel: ['crankInertia', (k) => k] }
+// Where a control stands while nobody has moved it.
+export function natural(design, id) {
+  const v = start(design.base)[id]
+  if (!grown[id] || !('litres' in design.set)) return v
+  const [name, by] = grown[id]
+  return tidy(clamp(v * by(design.set.litres / start(design.base).litres), limits[name].low, limits[name].high))
+}
+export const value = (design, id) => design.set[id] ?? natural(design, id)
 // Range of a control. An engine outside the usual range widens it.
-export const range = (design, id) => { const c = byId[id], v = start(design.base)[id]; return [Math.min(c.low, v), Math.max(c.high, v)] }
-export const speedIn = (design, i) => (value(design, 'redlineRpm') * TYRE) / 60 / (value(design, 'gears')[i] * value(design, 'final')) // m/s at the redline
+// The final drive stops where the car would pass the highest top speed there is.
+export const range = (design, id) => {
+  const c = byId[id], v = natural(design, id), low = id === 'final' ? clamp(revs(design) / limits.topSpeed.high / value(design, 'gears').at(-1), c.low, c.high) : c.low
+  return [Math.min(low, v), Math.max(c.high, v)]
+}
+const revs = (design) => (value(design, 'redlineRpm') * TYRE) / 60 // m/s at the redline if the wheels turned with the crank
+const fastest = (design) => clamp(revs(design) / (value(design, 'final') * value(design, 'gears').at(-1)), limits.topSpeed.low, limits.topSpeed.high)
+export const speedIn = (design, i) => (fastest(design) * value(design, 'gears').at(-1)) / value(design, 'gears')[i] // m/s at the redline
 
 // How header lengths differ from their mean, -1..1. An engine with nearly equal headers gets a pattern of its own.
 function pattern(base) {
@@ -105,7 +120,7 @@ export function toCar(design) {
     for (let i = 0; i < MOST_GEARS; i++) to[`gear${i + 1}`] = v.gears[i] ?? 0
   }
   if (['gears', 'final', 'redlineRpm', 'weight', 'litres'].some(moved)) {
-    const fast = clamp((v.redlineRpm * TYRE) / 60 / (v.final * v.gears.at(-1)), limits.topSpeed.low, limits.topSpeed.high)
+    const fast = fastest(design)
     const now = { gears: v.gears.length, gear1: v.gears[0], [`gear${v.gears.length}`]: v.gears.at(-1), topSpeed: fast, pull: 1 }
     to.topSpeed = fast; to.pull = kilos(now, v.redlineRpm, (torque(cars[base]) * v.litres) / e.litres) / kilos(d, e.redlineRpm, torque(cars[base])) / (v.weight / 100)
   }
@@ -133,12 +148,15 @@ export function toLink({ base, name, set, raw }) {
   for (const [id, v] of Object.entries(raw)) q.set('.' + id, tidy(v))
   return q.toString()
 }
+// What the address holds: a bare id, or a whole design.
+export const toHash = (design) => (changed(design) || design.name ? toLink(design) : design.base)
 // Anything in a link that does not exist is left out, and numbers are brought inside their limits.
 export function fromLink(text) {
   const q = new URLSearchParams(text), base = Object.hasOwn(cars, q.get('engine') ?? '') ? q.get('engine') : 'v8', design = { base, name: (q.get('name') ?? '').slice(0, 40), set: {}, raw: {} }
-  for (const [key, v] of q) {
+  const late = (key) => key in grown || key === 'final' // their range follows from the others
+  for (const [key, v] of [...q].sort((a, b) => late(a[0]) - late(b[0]))) {
     if (key === 'gears') {
-      const list = v.split('_').map(Number)
+      const list = v.split('_').map((g) => tidy(+g))
       if (list.length <= MOST_GEARS && list.every((g, i) => g >= 0.2 && g <= 20 && (!i || g < list[i - 1]))) design.set.gears = list
     } else if (v.trim() === '' || !Number.isFinite(+v)) continue
     else if (Object.hasOwn(byId, key)) {

@@ -92,7 +92,7 @@ kbd{font:inherit;font-size:15px;line-height:24px;min-width:26px;text-align:cente
 #fail{grid-column:1/-1;align-self:center;font-weight:750}#fail:empty{display:none}
 
 /* The library. Ink and ground change places, so it reads as its own part of the page. */
-#use{background:var(--ink);color:var(--bg);padding:clamp(40px,5cqw,72px) max(20px,5cqw);transition:background-color .35s,color .35s}#use :focus-visible{outline-color:var(--bg)}
+#use{background:var(--ink);color:var(--bg);padding:clamp(40px,5cqw,72px) max(20px,5cqw);transition:background-color .35s,color .35s}#use:focus{outline:none}#use :focus-visible{outline-color:var(--bg)}
 #use>div{max-width:1200px;margin:auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px clamp(28px,5cqw,72px);align-items:start}
 #use p{margin-top:16px;font-size:18px;max-width:46ch;text-wrap:pretty}
 #use .link{border-color:var(--bg);margin-top:24px;min-height:52px;padding:0 24px;font-size:18px}#use .link.full{background:var(--bg);color:var(--ink)}

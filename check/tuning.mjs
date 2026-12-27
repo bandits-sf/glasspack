@@ -2,7 +2,7 @@
 // node check/tuning.mjs [1/4], a quarter of the engines
 import assert from 'node:assert/strict'
 import { cars, check } from '../dist/glasspack.js'
-import { controls, dimensions, fromLink, range, start, toCar, toCode, toLink, value, withGears, gearRange } from '../demo/tuning.js'
+import { controls, dimensions, fromLink, range, speedIn, start, toCar, toCode, toLink, value, withGears, gearRange } from '../demo/tuning.js'
 import { describe, pack } from '../web/pack.js'
 const [part, of] = (process.argv[2] ?? '1/1').split('/').map(Number), mine = Object.keys(cars).filter((_, i) => i % of === part - 1)
 const plain = (base) => ({ base, name: '', set: {}, raw: {} })
@@ -37,7 +37,14 @@ for (const id of mine) {
 // Links that people cut, mistype or make up.
 for (const bad of ['', '%', 'engine=__proto__', 'engine=v99&litres=5', 'engine=v8&litres=abc&nothing=3', 'engine=v8&gears=1_2_3', 'engine=v8&gears=', 'engine=v8&.toString=4&.gears=9', 'engine=v8&litres=1e999&idleRpm=-5&.evMm=9999']) describe(toCar(fromLink(bad)))
 assert.equal(fromLink('engine=v8&litres=99').set.litres, 9); assert.equal(fromLink('engine=v8&bright=8000').set.bright, 3000); assert.equal(fromLink('engine=v8&name=' + 'x'.repeat(99)).name.length, 40)
-assert.ok(!('gears' in fromLink('engine=v8&gears=1_2_3').set))
+assert.ok(!('gears' in fromLink('engine=v8&gears=1_2_3').set)); assert.ok(!('gears' in fromLink('engine=v8&gears=3.000001_3').set))
+// What the panel shows is what the engine gets.
+for (const id of mine) for (const set of [{ litres: 9 }, { litres: 0.8 }, { final: 1.5 }, { redlineRpm: 12000, final: 2 }]) {
+  const d = { ...plain(id), set }, car = toCar(d), last = value(d, 'gears').length - 1
+  assert.ok(Math.abs(speedIn(d, last) / car.topSpeed - 1) < 1e-3, `${id} shows ${speedIn(d, last)} m/s, has ${car.topSpeed}`)
+  if (set.litres) for (const [a, b] of [['tailMm', 'tailMm'], ['flywheel', 'crankInertia']]) assert.ok(Math.abs(value(d, a) / car[b] - 1) < 1e-3, `${id} ${a} shows ${value(d, a)}, has ${car[b]}`)
+  assert.deepEqual(toCar(fromLink(toLink(d))), car)
+}
 assert.match(toCode({ ...plain('v8'), set: { litres: 6.2 } }), /base: 'v8',\n  .*litres: 6\.2,/s)
 assert.ok(dimensions.length > 50); assert.equal(value(plain('v8'), 'litres'), cars.v8.engine.litres)
 for (const w of wrong) console.log('FAIL', w)

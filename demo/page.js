@@ -4,7 +4,7 @@ import { engines, groups, specs } from './cars.js'
 import { compare, facts } from './facts.js'
 import { createEngineView, drawEngineIcon } from './view.js'
 import * as tuner from './tune.js'
-import { changed, fromLink, plain, toCar, toCode, toLink, value } from './tuning.js'
+import { changed, fromLink, plain, toCar, toCode, toHash, value } from './tuning.js'
 for (const e of engines) e.facts = facts(e.id, specs[e.id])
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion:reduce)')
@@ -109,9 +109,12 @@ async function ready() {
   try {
     await (booting ??= boot())
     if (ctx.state !== 'running') await ctx.resume()
+    text('fail', '')
     return true
   } catch (error) {
-    console.error(error); booting = null
+    booting = null
+    if (/^(These dimensions|gear\d)/.test(error?.message)) { refuse(error); return false }
+    console.error(error)
     text('fail', 'Sound could not start in this browser. Try a current version of Chrome, Safari or Firefox.')
     return false
   }
@@ -200,11 +203,13 @@ async function choose(e, next) {
   now = { ...now, rpm: 0, speed: 0, gear: 0, state: 'off', fire: 1, limiter: false, cam: 0 }; dirty = true
   topic = ''; since = -1e9; tell(true); arrange()
   example()
-  address()
+  address(); text('fail', '')
   if (!sound) return
   starting = on
   clearTimeout(timer); playing = JSON.stringify(toCar(design)); switching++
-  const mine = await sound.change(toCar(design)).finally(() => switching--)
+  let mine = false
+  try { mine = await sound.change(toCar(design)) } catch (error) { if (e === engine) { starting = false; refuse(error) } }
+  switching--
   if (!mine || !on) return
   sound.start()
   if (lap) begin(lap.kind)
@@ -221,24 +226,28 @@ function draw() {
   view.still(); dirty = moving = true
 }
 function address() {
-  const to = changed(design) || design.name ? toLink(design) : design.base
-  if (location.hash.slice(1) !== to && (location.hash || to !== 'v8')) history.replaceState(null, '', '#' + to)
+  clearTimeout(writing)
+  const to = toHash(design)
+  if (location.hash.slice(1) !== to && (location.hash || to !== 'v8')) try { history.replaceState(null, '', '#' + to) } catch { writing = setTimeout(address, 5000) } // too often for this browser
 }
+function refuse(error) { console.error(error); text('fail', `This engine does not run.${sound ? ' You still hear the one before it.' : ''}`) }
 // A change in the panel. The new engine takes over the moving car. Its loudness has to be measured first, which takes a
 // moment, so wait for a pause.
-let timer, busy = false, switching = 0, playing = ''
+let timer, writing, busy = false, switching = 0, playing = ''
 function edit(next, wait = 0) {
   design = next
-  title(); draw(); example(); address(); arrange()
+  title(); draw(); example(); arrange()
+  clearTimeout(writing); writing = setTimeout(address, 250) // browsers limit how often the address may change
   clearTimeout(timer); timer = setTimeout(swap, wait)
 }
 async function swap() {
   const car = toCar(design), now_ = JSON.stringify(car)
+  if (!sound) text('fail', '')
   if (!sound || now_ === playing) return
   if (busy || switching) { timer = setTimeout(swap, 80); return }
   busy = true; playing = now_
   try { await sound.change(car, { keep: true }); text('fail', '') }
-  catch (error) { console.error(error); text('fail', 'This engine does not run. You still hear the one before it.') }
+  catch (error) { refuse(error) }
   busy = false
 }
 function panelTune(show = $('tune').hidden) {
@@ -348,6 +357,8 @@ $('copy').onclick = async () => {
   await navigator.clipboard.writeText($('example').textContent).then(() => text('copy', 'Copied'), () => text('copy', 'Select it to copy'))
   setTimeout(() => text('copy', 'Copy'), 1600)
 }
-addEventListener('hashchange', () => { const next = read(location.hash.slice(1)); if (next) choose(byId(next.base), next) })
+addEventListener('hashchange', () => { const next = read(location.hash.slice(1)); if (next && toHash(next) !== toHash(design)) choose(byId(next.base), next) })
+// The address belongs to the design, so the way down the page leaves it alone.
+document.querySelector('a[href="#use"]').onclick = (e) => { e.preventDefault(); $('use').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); $('use').focus({ preventScroll: true }) }
 tuner.connect(edit, (id) => byId(id).name)
 choose(engine, design); requestAnimationFrame(frame)

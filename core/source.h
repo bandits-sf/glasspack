@@ -82,6 +82,7 @@ struct Source {
     Ring body, hum;
     float hush; // how far a bang covers the engine, 0..1
     float calm; // s until the next may go off
+    float armed; // s that mixture in the pipe may still go off outside, see begin()
     float rich[2], bang[2], bangLeft[2], bangRate[2];
     double tally[6]; // J: fuel burnt, work, out through valves, in through valves, walls. Then kg trapped.
     float part[6];   // the same within this block
@@ -250,6 +251,9 @@ struct Source {
         if (f[camRpm] > 0) camOn = camOn ? rpm > f[camRpm] - 150 && camLoad > .1f : rpm > f[camRpm] && camLoad > .25f;
         sparkOn = spark, fuelOn = fuel;
         above = clamp(1.25f * (rpm / f[idleRpm] - 1.2f), 0, 1);
+        // Backfire is for fuel sent through unburnt on purpose, by a cut or without a spark. An idle that misses stays small.
+        if (above > 0 && ((cutShare > 0 && cutFuel > 0) || (spark < .5f && fuel > 0))) armed = .5f;
+        else if (armed > 0) armed -= n / (rate * .5f);
         frames = 2 * n;
         sum = 0;
         for (int b = 0; b < 2; b++) {
@@ -387,7 +391,7 @@ struct Source {
     void light(int b, bool flame) {
         // Mixture in the pipe lights on hot metal, or when the next flame gas reaches it.
         float full = mixtureHeat * 1.177f * swept, hot = clamp((wallT[b] - 520) / 250, 0, 1);
-        if (f[afterfire] > 0) {
+        if (f[afterfire] > 0 && armed > 0) {
             if (calm > 0 || rich[b] < .12f * full || .5f + .5f * noise() > 1.5f * hot) return;
             const float size = clamp(rich[b] / full * (.55f + .45f * noise()), .03f, 1);
             rich[b] = 0;

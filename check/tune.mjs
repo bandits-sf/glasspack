@@ -57,7 +57,7 @@ const jobs = {
     await b.p.locator('[data-id=gears][role=tab]').click(); assert.equal(await b.p.locator('.gear').count(), 4)
     await b.p.locator('[data-id=backfire][role=tab]').click(); assert.equal(await b.p.locator('#n-backfire').inputValue(), '100')
     await b.p.keyboard.down('KeyW'); await until('the other to drive', async () => (await b.num('#rpm')) > 3000); await b.p.keyboard.up('KeyW')
-    await b.p.locator('#reset').click(); assert.ok(!(await b.p.locator('#reset').isVisible())); assert.ok(!b.p.url().includes('litres'))
+    await b.p.locator('#reset').click(); assert.ok(!(await b.p.locator('#reset').isVisible())); await b.p.waitForTimeout(400); assert.ok(!b.p.url().includes('litres'))
     assert.deepEqual([...errors, ...b.errors], [])
   },
   // Drives through the gears, with quick changes of slider and engine on the way.
@@ -71,6 +71,21 @@ const jobs = {
     assert.ok((await num('#kmh')) > 20); assert.equal(await p.locator('#fail').textContent(), '')
     for (const g of ['v10', 'v12', 'inline-4']) { const b = p.locator('#pick button').filter({ hasText: g === 'inline-4' ? 'Inline four' : g.toUpperCase() }); await b.first().click(); await p.waitForTimeout(700) }
     assert.equal(await p.locator('#power').textContent(), 'Stop'); assert.ok((await num('#rpm')) > 400); assert.deepEqual(errors, [])
+    // A long drag, more often than a browser lets the address change. The last value still has to arrive.
+    await p.evaluate(() => { const real = history.replaceState.bind(history); let n = 0; history.replaceState = (...a) => { if (++n > 8) throw new DOMException('too often', 'SecurityError'); real(...a) } })
+    await p.evaluate(async () => { const s = document.querySelector('[data-id=litres] input[type=range]'); for (let i = 0; i <= 120; i++) { s.value = 2 + i / 40; s.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 8)) } })
+    await p.waitForTimeout(700); assert.ok(p.url().includes('litres=5'), p.url()); assert.deepEqual(errors, [])
+    // The way to the example keeps the design in the address and in the link, and the car driving.
+    if ((await p.locator('#lap').getAttribute('aria-pressed')) !== 'true') await p.locator('#lap').click()
+    await until('speed', async () => (await num('#kmh')) > 40, 25000)
+    await p.locator('a[href="#use"]').click(); await p.waitForTimeout(300); assert.ok(p.url().includes('litres=5'), p.url())
+    await p.evaluate(() => scrollTo(0, 0)); await p.locator('#share').click(); assert.ok((await p.evaluate(() => navigator.clipboard.readText())).includes('litres=5'))
+    await p.evaluate(() => { const h = location.hash; history.replaceState(null, '', '#use'); location.hash = h }); await p.waitForTimeout(200); assert.ok((await num('#kmh')) > 5, 'the same address again stopped the car')
+    // An engine that cannot run says so, and the one before it plays on.
+    await p.evaluate(() => { location.hash = '#engine=inline-6-race&.valveNoise=2' }); await until('the message', async () => (await p.locator('#fail').textContent()).includes('does not run'))
+    await p.waitForTimeout(500); assert.ok((await num('#rpm')) > 400, 'the sound died'); errors.length = 0 // the page logs why
+    await p.evaluate(() => { location.hash = '#v8' }); await p.waitForTimeout(1200); assert.equal(await p.locator('#fail').textContent(), ''); assert.ok((await num('#rpm')) > 400)
+    { const q = await open('laptop', '#engine=inline-6-race&.valveNoise=2'); await q.p.locator('#power').click(); await until('the reason', async () => (await q.p.locator('#fail').textContent()).includes('does not run')); await q.p.locator('#reset').click(); await q.p.locator('#power').click(); await until('a start', async () => (await q.num('#rpm')) > 400); await q.p.context().close() }
     for (const bad of ['#engine=zzz&litres=x', '#%', '#engine=v8&gears=1_2']) { const q = await open('laptop', bad); assert.equal(await q.p.locator('#cars [aria-pressed=true]').count(), 1); assert.deepEqual(q.errors, []); await q.p.context().close() }
   },
 }

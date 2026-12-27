@@ -173,9 +173,9 @@ struct alignas(16) Car {
     void roll(double at, double fast, int in) {
         speed = larger(0, fast), gear = int(clamp(in, 0, top));
         while (gear && gear < top && speed * per(gear) > redline * .97) gear++;
-        if (gear && speed * per(gear) < idle) gear = 0;
-        rpm = clamp(gear ? speed * per(gear) : at, idle, redline);
-        mean = last = rpm, lit = 3, grip = clutch = gear ? 1 : 0, hang = 1, tail = .6, glow = .5;
+        const bool closed = gear && speed * per(gear) >= idle; // below that the driver is still on the clutch
+        rpm = clamp(closed ? speed * per(gear) : at, idle, redline);
+        mean = last = rpm, lit = 3, grip = clutch = closed ? 1 : 0, hang = 1, tail = .6, glow = .5;
         ignition = Running, starter = {}, starter.left = true;
     }
     void stop() {

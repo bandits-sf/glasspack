@@ -23,7 +23,8 @@ function list(part, of, where) {
 export function describe(car) {
   if (typeof car === 'string') car = { base: car }
   if (!car || typeof car !== 'object') throw new TypeError('Name an engine, such as "v8", or pass { base: "v8", litres: 6.2 }.')
-  if (car.engine && car.cylinders && car.driving) return car
+  // A whole record. One saved before version 2 has no backfire.
+  if (car.engine && car.cylinders && car.driving) return { ...car, engine: { afterfire: 0, afterfireMs: 4, afterfireHz: 3000, afterfireRing: 1, ...car.engine } }
   const { base = 'v8', cylinders, ...changes } = car, from = cars[base]
   if (!from) throw new RangeError(`There is no engine "${base}".${close(base, Object.keys(cars))} There are: ${Object.keys(cars).join(', ')}.`)
   const record = { ...from, engine: { ...from.engine }, driving: { ...from.driving }, cylinders: cylinders ?? from.cylinders }
