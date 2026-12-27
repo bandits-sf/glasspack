@@ -65,7 +65,7 @@
     "evLift2Mm": 10,
     "ivLift2Mm": 10.5,
     "micSpread": 0.3,
-    "afterfire": 0,
+    "afterfire": 0.6,
     "afterfireMs": 4,
     "afterfireHz": 3000,
     "afterfireRing": 1
