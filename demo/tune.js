@@ -1,9 +1,9 @@
 // The tuning panel beside the page. What the controls mean is in tuning.js. It knows nothing about the sound: every change
 // goes to onedit(design, wait), wait in milliseconds, longer while a slider still moves.
-import { changed, controls, dimension, dimensions, gearRange, MOST_GEARS, natural, range, speedIn, tidy, toCode, toHash, value, withGears } from './tuning.js'
+import { changed, controls, dimension, dimensions, gearRange, MOST_GEARS, natural, presets, range, speedIn, tidy, toCode, toHash, value, withGears, withPreset } from './tuning.js'
 const $ = (id) => document.getElementById(id)
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild }
-const tabs = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['backfire', 'Backfire'], ['gears', 'Gears'], ['exact', 'Every part']]
+const tabs = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['boost', 'Boost'], ['backfire', 'Backfire'], ['gears', 'Gears'], ['exact', 'Every part']]
 let design, tab = 'engine', dot = null, onedit = () => {}, names = (id) => id
 
 const digits = (step) => (String(step).split('.')[1] ?? '').length
@@ -20,17 +20,18 @@ function row(c) {
   const ends = c.ends ? `<small class="ends" aria-hidden="true"><span>${c.ends[0]}</span><span>${c.ends[1]}</span></small>` : ''
   const undo = `<button class="undo" aria-label="Undo ${c.name.toLowerCase()}">↺</button>`
   const el = c.options
-    ? make(`<div class="set"><span class="label">${c.name}</span><span></span>${undo}<div class="choice" role="group" aria-label="${c.name}">${c.options.map((o) => `<button>${o}</button>`).join('')}</div></div>`)
+    ? make(`<div class="set"><span class="label">${c.name}</span><span></span>${undo}<div class="choice" role="group" aria-label="${c.name}">${c.options.map((o) => `<button>${o}</button>`).join('')}</div>${c.note ? `<small>${c.note}</small>` : ''}</div>`)
     : make(`<div class="set" data-id="${c.id}"><label for="n-${c.id}">${c.name}</label><span class="num"><input id="n-${c.id}" type="number" inputmode="decimal" min="${tidy(low)}" max="${tidy(high)}" step="any"><span>${c.unit}</span></span>${undo}<input type="range" min="${low}" max="${high}" step="${c.step}" aria-label="${c.name}">${ends}${c.note ? `<small>${c.note}</small>` : ''}</div>`)
   const show = (from) => {
     const v = value(design, c.id)
+    el.hidden = !!c.kinds && !c.kinds.includes(value(design, 'charger')) // it does nothing on this type of charger
     el.querySelector('.undo').classList.toggle('off', !(c.id in design.set))
     if (c.options) return [...el.querySelectorAll('.choice button')].forEach((b, i) => b.setAttribute('aria-pressed', i === v))
     ;[low, high] = range(design, c.id)
     for (const i of el.querySelectorAll('input')) { i.min = i.type === 'range' ? low : tidy(low); i.max = i.type === 'range' ? high : tidy(high) }
     for (const i of el.querySelectorAll('input')) if (i !== from) i.value = i.type === 'range' ? v : shown(c, v)
   }
-  if (c.options) [...el.querySelectorAll('.choice button')].forEach((b, i) => (b.onclick = () => { put(c.id, i); show(); edited() }))
+  if (c.options) [...el.querySelectorAll('.choice button')].forEach((b, i) => (b.onclick = () => { put(c.id, i === natural(design, c.id) ? undefined : i); show(); after(c); edited() }))
   else {
     const [num, slide] = el.querySelectorAll('input')
     slide.oninput = () => { put(c.id, tidy(+slide.value)); show(slide); after(c); edited(180) }
@@ -41,9 +42,16 @@ function row(c) {
   show(); shows[c.id] = show
   return el
 }
-// Controls that follow from others: a larger engine has a heavier flywheel, and the gears limit the final drive.
+// Controls that follow from others: a larger engine has a heavier flywheel, the gears limit the final drive, and each type
+// of charger has its own controls.
 let gearsShow = () => {}, shows = {}
-const after = (c) => { if (c.id === 'final') gearsShow(); if (c.id === 'litres') shows.flywheel?.() }
+const showAll = () => { for (const show of Object.values(shows)) show() }
+const after = (c) => { if (c.id === 'final') gearsShow(); if (c.id === 'litres') shows.flywheel?.(); if (c.id === 'charger') showAll() }
+function ready() {
+  const el = make(`<div class="set"><span class="label">Ready-made</span><div class="choice many" role="group" aria-label="Ready-made">${presets.map((p) => `<button>${p.name}</button>`).join('')}</div></div>`)
+  el.querySelectorAll('button').forEach((b, i) => (b.onclick = () => { design.set = withPreset(design, presets[i]); showAll(); edited() }))
+  return el
+}
 function gearbox() {
   const el = make(`<div><svg id="chart" viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Revs against road speed in each gear"></svg><div class="axis"><span>0</span><span id="fastest"></span></div>
     <div class="set"><span class="label">Number of gears</span><span class="num"><button id="fewer" aria-label="One gear less">−</button><b id="count"></b><button id="more" aria-label="One gear more">+</button></span><button class="undo" aria-label="Undo gears">↺</button></div><div id="ratios"></div></div>`)
@@ -102,10 +110,10 @@ function exact() {
 }
 function open(id) {
   tab = id; dot = null; gearsShow = () => {}; shows = {}
-  for (const b of $('tabs').children) { const on = b.dataset.id === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1 }
+  for (const b of $('tabs').children) { const on = b.dataset.id === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
   $('body').setAttribute('aria-label', tabs.find((t) => t[0] === id)[1])
   const list = controls.filter((c) => c.tab === id).map(row)
-  $('body').replaceChildren(...(id === 'gears' ? [gearbox(), ...list] : id === 'exact' ? [exact()] : list))
+  $('body').replaceChildren(...(id === 'gears' ? [gearbox(), ...list] : id === 'boost' ? [ready(), ...list] : id === 'exact' ? [exact()] : list))
   $('body').scrollTop = 0
 }
 async function copy(button, what, label) {

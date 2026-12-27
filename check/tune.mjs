@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import '../demo/build.mjs'
 const site = new URL('../out/site/', import.meta.url), shots = new URL('../out/page/', import.meta.url)
 mkdirSync(shots, { recursive: true })
-const sizes = { wide: [1920, 1080], desktop: [1440, 860], laptop: [1280, 720], small: [1024, 768], tablet: [820, 1180], phone: [390, 844], short: [375, 667] }
+const sizes = { wide: [1920, 1080], desktop: [1440, 860], laptop: [1280, 720], small: [1024, 768], tablet: [820, 1180], phone: [390, 844], short: [375, 667], narrow: [360, 740] }
 const types = { '.js': 'text/javascript', '.css': 'text/css' }
 const server = createServer((q, r) => {
   const path = new URL(q.url, 'http://x').pathname
@@ -41,6 +41,14 @@ const jobs = {
     await shot('backfire')
     await p.locator('[data-id=engine][role=tab]').click(); await p.locator('#n-litres').fill('6.2'); await p.locator('#n-litres').blur()
     await p.waitForTimeout(900); assert.equal(await state(), 'Stop'); assert.ok((await num('#kmh')) > 15, 'the car stopped at a change of size')
+    // A preset shows the controls of its charger, and only those. The car drives on.
+    await p.locator('[data-id=boost][role=tab]').click(); assert.ok(!(await p.locator('#n-boostBar').isVisible()))
+    await p.getByRole('button', { name: 'Loud Roots' }).click(); assert.equal(await p.locator('#n-boostBar').inputValue(), '1.2'); assert.ok(!(await p.locator('#n-reliefMm').isVisible()))
+    await p.getByRole('button', { name: 'Big turbo' }).click(); assert.ok(await p.locator('#n-reliefMm').isVisible()); assert.equal(await p.locator('#n-whistle').inputValue(), '1')
+    await p.waitForTimeout(900); assert.equal(await state(), 'Stop'); assert.ok((await num('#kmh')) > 15, 'the car stopped at a preset'); await shot('boost')
+    // Without a charger its settings leave the link. They are back when it is.
+    await p.getByRole('button', { name: 'None', exact: true }).click(); await until('a link without boost', async () => !/charger|boostBar|wheelMm/.test(p.url()), 3000); assert.ok(!(await p.locator('#example').textContent()).includes('boostBar'))
+    await p.getByRole('button', { name: 'Turbo', exact: true }).click(); assert.equal(await p.locator('#n-boostBar').inputValue(), '1.4')
     await p.locator('[data-id=gears][role=tab]').click()
     for (let i = 0; i < 2; i++) await p.locator('#fewer').click()
     await p.waitForTimeout(700); assert.equal(await p.locator('.gear').count(), 4); await shot('gears')
@@ -56,6 +64,7 @@ const jobs = {
     assert.equal(await b.p.locator('#called').inputValue(), 'Loud & <b>rude</b>'); assert.equal(await b.p.locator('#n-litres').inputValue(), '6.2')
     await b.p.locator('[data-id=gears][role=tab]').click(); assert.equal(await b.p.locator('.gear').count(), 4)
     await b.p.locator('[data-id=backfire][role=tab]').click(); assert.equal(await b.p.locator('#n-backfire').inputValue(), '100')
+    await b.p.locator('[data-id=boost][role=tab]').click(); assert.equal(await b.p.locator('#n-boostBar').inputValue(), '1.4')
     await b.p.keyboard.down('KeyW'); await until('the other to drive', async () => (await b.num('#rpm')) > 3000); await b.p.keyboard.up('KeyW')
     await b.p.locator('#reset').click(); assert.ok(!(await b.p.locator('#reset').isVisible())); await b.p.waitForTimeout(400); assert.ok(!b.p.url().includes('litres'))
     assert.deepEqual([...errors, ...b.errors], [])
@@ -91,17 +100,20 @@ const jobs = {
 }
 for (const tag in sizes) jobs[tag] = async () => {
   const { p, errors, shot } = await open(tag), bad = []
-  for (const tab of ['engine', 'exhaust', 'backfire', 'gears', 'exact']) {
+  for (const tab of ['engine', 'exhaust', 'boost', 'backfire', 'gears', 'exact']) {
     await p.locator(`[data-id=${tab}][role=tab]`).click()
+    if (tab === 'boost') await p.getByRole('button', { name: 'Flutter' }).click()
     bad.push(...(await p.evaluate((tab) => {
       const out = [], box = (i) => document.getElementById(i).getBoundingClientRect(), say = (s) => out.push(`${tab}: ${s}`)
       if (document.documentElement.scrollWidth > innerWidth) say('sideways scroll ' + document.documentElement.scrollWidth)
       const body = document.getElementById('body'); if (body.scrollWidth > body.clientWidth + 1) say('settings scroll sideways')
+      const tabs = document.getElementById('tabs'); if (tabs.scrollWidth > tabs.clientWidth + 1) say('tabs are cut off')
       for (const b of document.querySelectorAll('button')) {
         const r = b.getBoundingClientRect(); if (!r.width) continue
         if (r.height < 39.5 || r.width < 43.5) say(`small target ${b.textContent} ${r.width}x${r.height}`)
         if (!b.classList.contains('pedal') && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)) say('clipped ' + b.textContent + b.id)
       }
+      for (const c of document.querySelectorAll('.choice')) { const all = [c, ...c.children].map((b) => b.getBoundingClientRect()); all.forEach((r, i) => { if (r.right > all[0].right + 1 || (i > 1 && r.top === all[i - 1].top && r.left < all[i - 1].right + 4)) say(`no room for ${c.children[i - 1].textContent}`) }) }
       for (const id of ['gas', 'brake']) if (box(id).bottom > innerHeight || box(id).top < 0) say(id + ' is off the screen')
       if (box('tune').height < 300) say('panel is only ' + box('tune').height + ' high')
       const wide = innerWidth >= 1024, ids = wide ? ['tune', 'gas', 'brake', 'mid', 'where', 'top', 'choose', 'name', 'dial', 'tools'] : ['tune', 'gas', 'brake']
