@@ -55,7 +55,7 @@ Start from one of the 27 and change its dimensions:
 const engine = await createEngine(audio, { base: 'v8', litres: 6.2, redlineRpm: 7000 })
 ```
 
-Every engine can backfire when the driver lets go of the gas at high revs. It is off in all 27. `afterfire` sets how much, from 0 to 2, and `afterfireRing` how much the exhaust booms after each bang. Mufflers and tailpipe set the note of the boom.
+Every engine can backfire when the driver lets go of the gas at high revs. The five race engines do so from the start, and the other 22 do not. `afterfire` sets how much, from 0 for none to 2, and `afterfireRing` how much the exhaust booms after each bang. Mufflers and tailpipe set the note of the boom.
 
 ```js
 const engine = await createEngine(audio, { base: 'v8-flat', afterfire: 0.6 })

@@ -65,7 +65,7 @@
     "evLift2Mm": 10,
     "ivLift2Mm": 10.5,
     "micSpread": 0,
-    "afterfire": 0,
+    "afterfire": 0.6,
     "afterfireMs": 4,
     "afterfireHz": 3000,
     "afterfireRing": 1
@@ -87,7 +87,7 @@
     "limiterSpark": 0.52,
     "limiterThrottle": 0.12,
     "crackleThrottle": 0.2,
-    "crackleShare": 0.3,
+    "crackleShare": 1,
     "crackleSpark": 0.7,
     "crackleSeconds": 1.8,
     "gears": 6,
