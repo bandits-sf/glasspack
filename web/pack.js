@@ -1,6 +1,6 @@
 // Turns the description of an engine into the number lists that the core takes, and says plainly what is wrong with it.
 import { cars, fields } from './data.js'
-const VERSION = 1 // of the lists in core/engine.h and core/car.h
+const VERSIONS = { spec: 2, data: 1 } // of the lists in core/engine.h and core/car.h
 const LEVELS = ['exhaust', 'intake', 'block', 'air', 'torque']
 const close = (name, names) => {
   const far = (a, b) => { // letters to change
@@ -39,7 +39,9 @@ export function describe(car) {
   return record
 }
 export function pack(record, rate) {
-  const { engine, cylinders, driving, levels } = record
+  const { engine, cylinders, levels } = record
+  // Asking for backfire is enough. Without a crackle of its own the engine gets one that feeds it.
+  const driving = engine.afterfire > 0 && !record.driving.crackleSeconds ? { ...record.driving, crackleThrottle: 0.2, crackleShare: 1, crackleSpark: 0.7, crackleSeconds: 1.8 } : record.driving
   if (!(cylinders.length >= 1 && cylinders.length <= 12)) throw new RangeError(`There are ${cylinders.length} cylinders. An engine has 1 to 12.`)
   if (!Number.isInteger(driving.gears)) throw new RangeError(`gears is ${driving.gears}. It must be a whole number from 1 to 8.`)
   for (let i = 1; i <= driving.gears; i++) {
@@ -47,8 +49,8 @@ export function pack(record, rate) {
     if (!(ratio > 0 && ratio < most)) throw new RangeError(`gear${i} is ${ratio}. It must be above 0 and below the gear before it, ${most}.`)
   }
   return {
-    spec: Float32Array.from([VERSION, cylinders.length, ...list(engine, fields.engine, ''), ...cylinders.flatMap((c, i) => list(c, fields.cylinder, `cylinders[${i}].`))]),
-    data: Float64Array.from([VERSION, ...list(driving, fields.driving, '')]),
+    spec: Float32Array.from([VERSIONS.spec, cylinders.length, ...list(engine, fields.engine, ''), ...cylinders.flatMap((c, i) => list(c, fields.cylinder, `cylinders[${i}].`))]),
+    data: Float64Array.from([VERSIONS.data, ...list(driving, fields.driving, '')]),
     levels: levels?.[rate] ? Float32Array.from(LEVELS, (n) => levels[rate][n]) : null,
     idle: engine.idleRpm, redline: engine.redlineRpm, feel: driving,
   }

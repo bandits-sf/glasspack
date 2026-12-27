@@ -78,6 +78,10 @@ ENGINE_API Car *car_create(void *memory, float rate, unsigned seed, const float 
 // stalls starts itself again in the same way.
 ENGINE_API int car_start(Car *);
 ENGINE_API int car_stop(Car *);                                // ignition off. It also lets go of the throttle.
+// Takes over a car that is already moving, right after car_create: warm, running and in this gear. Out of gear it turns at
+// rpm. In gear the road speed sets the crank speed, and it takes the first gear from this one up that stays below the
+// redline.
+ENGINE_API int car_roll(Car *, float rpm, float speed, int gear);
 ENGINE_API int car_pedals(Car *, float throttle, float brake); // where the feet go, 0..1. Holds until the next call.
 // by: +1 or -1. Returns 1 if the change began, 0 if one is under way, there is no such gear, the engine is not running
 // or a lower gear would take it past the redline. Turn the automatic off first, or it may change back.

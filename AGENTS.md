@@ -21,7 +21,7 @@ You cannot listen, so call `await check('v8')`, which also works in Node. `ok` m
 
 ## Changing this repository
 
-- `web`, `cars` or `demo`: run `npm run build`, then `npm run check`. After page changes, also `node check/page.mjs`.
+- `web`, `cars` or `demo`: run `npm run build`, then `npm run check`. After page changes, also `node check/page.mjs` and `node check/tune.mjs`. After changes to `demo/tuning.js`, `node check/tuning.mjs`, best in parts such as `1/8`.
 - `core`: run `core/build.sh` first. It needs clang, wasm-ld and wasm-opt.
 - `check/core.mjs` compares every engine with stored results. If you meant to change the sound, let a person listen, then accept it with `--write`.
 - Changing a dimension in `cars` makes its stored `levels` wrong. Delete `levels` and it is measured on creation.

@@ -40,7 +40,7 @@ const { rpm, speed, gear } = engine.state
 | `follow({ rpm, throttle, speed, gear })` | Your game moves the car. Shifts, limiter, idle and fuel cut are worked out from these. |
 | `drive({ throttle, brake, gear })` | The built-in car. `gear` is a number or `'auto'`. What you leave out stays as it was. |
 | `shift(1)`, `shift(-1)` | One gear up or down in the built-in car. |
-| `change(car)` | Another engine in the same place, with a short fade. |
+| `change(car, { keep })` | Another engine in the same place, with a short fade. With `keep: true` a running built-in car drives on. |
 | `place` | `'outside'`, `'inside'` or `'tunnel'`. |
 | `parts` | Which parts are heard: `['exhaust', 'intake', 'block', 'air']`. |
 | `state`, `onstate` | Speed, load, gear, limiter and more, about 45 times a second. |
@@ -54,6 +54,14 @@ Start from one of the 27 and change its dimensions:
 ```js
 const engine = await createEngine(audio, { base: 'v8', litres: 6.2, redlineRpm: 7000 })
 ```
+
+Every engine can backfire when the driver lets go of the gas at high revs. It is off in all 27. `afterfire` sets how much, from 0 to 2, and `afterfireRing` how much the exhaust booms after each bang. Mufflers and tailpipe set the note of the boom.
+
+```js
+const engine = await createEngine(audio, { base: 'v8-flat', afterfire: 0.6 })
+```
+
+The Tune panel on the [demo page](https://glasspack.vercel.app) sets all of this by ear, and copies the result as code or as a link.
 
 `fields` lists every dimension with its unit, limits and effect. A mistake is answered with the name, the limits and a suggestion. A new engine takes up to a second to measure, so create it while loading. `check(car)` runs an engine silently and reports loudness, peak and cost, for tests and for tools that cannot listen.
 
@@ -69,7 +77,7 @@ const engine = await createEngine(audio, { base: 'v8', litres: 6.2, redlineRpm: 
 | `cars` | The 27 engines, one JSON file each. |
 | `web` | The web package. `npm run build` joins it with the core and cars into `dist`. |
 | `demo` | The page at glasspack.vercel.app, made only with the public functions. |
-| `check` | `npm run check`. `node check/page.mjs` also drives the demo in Chrome. |
+| `check` | `npm run check`. `node check/page.mjs` and `node check/tune.mjs` also drive the demo and its tuning panel in Chrome. |
 
 ## Limits
 

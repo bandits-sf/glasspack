@@ -18,7 +18,7 @@ enum { ENGINE_LEVELS = 5 }; // gain of exhaust, intake, block and air, then peak
 
 // Spec: version, cylinder count, the fields below in order, then one row per cylinder in firing order.
 // Each entry: name, unit, lowest, highest, what it does. Tools read these two lists as text.
-#define ENGINE_VERSION 1
+#define ENGINE_VERSION 2
 // clang-format off
 #define ENGINE_FIELDS(F) \
 F(litres, "L", .2, 12, "Swept volume. More gas per firing: deeper and stronger pulses, more torque.") \
@@ -83,7 +83,11 @@ F(ivo2Deg, "deg", 290, 370, "Second set: intake opens.") \
 F(ivc2Deg, "deg", 540, 660, "Second set: intake closes. Later fills better at high revs only.") \
 F(evLift2Mm, "mm", 4, 18, "Second set: exhaust valve lift.") \
 F(ivLift2Mm, "mm", 4, 18, "Second set: intake valve lift. More lift is a louder intake.") \
-F(micSpread, "0..1", 0, 1, "Outside microphones: 0 side by side behind the right corner, 1 one behind each tailpipe. Wider lets the two sides beat.")
+F(micSpread, "0..1", 0, 1, "Outside microphones: 0 side by side behind the right corner, 1 one behind each tailpipe. Wider lets the two sides beat.") \
+F(afterfire, "ratio", 0, 2, "Backfire when the driver lets go of the gas at high revs. 0 is none, 1 plenty. Less is quieter and rarer. Needs a crackle, see car.h.") \
+F(afterfireMs, "ms", 1.5, 12, "How long a large explosion burns. Longer is a tear, shorter a snap.") \
+F(afterfireHz, "Hz", 500, 8000, "Brightness of the crack.") \
+F(afterfireRing, "ratio", 0, 2, "How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts.")
 #define ENGINE_ROWS(F) \
 F(angle, "deg", 0, 719.9, "Firing angle. The spacing sets the beat.") \
 F(side, "0 A, 1 B", 0, 1, "Which collector the header joins.") \

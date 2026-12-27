@@ -13,7 +13,7 @@ export class Player {
     const missing = top - e.memory.buffer.byteLength
     if (missing > 0) e.memory.grow(Math.ceil(missing / 65536))
     this.out = new Float32Array(e.memory.buffer, this.outAt, 256)
-    this.place = 0; this.mask = 15
+    this.place = 0; this.mask = 15; this.feet = [0, 0]
     if (plan) this.load(plan, seed)
   }
   put(plan) {
@@ -42,9 +42,9 @@ export class Player {
     this.e.car_place(this.car, this.place, this.mask)
     if (this.own) this.e.engine_place(this.own, this.place, this.mask)
   }
-  command(name, a, b) {
+  command(name, a, b, c) {
     const { e, car } = this
-    if (name === 'load') { this.next = [a, b]; this.held = null; return }
+    if (name === 'load') { this.next = [a, b, c]; this.held = null; return }
     if (name === 'place') { this.place = a; this.mask = b; this.listen(); return }
     if (this.next) { (this.held ??= []).push([name, a, b]); return } // for the engine that is about to come
     if (name === 'start') { this.on = true; this.age = 0; if (this.mode === 'drive') e.car_start(car) }
@@ -52,7 +52,7 @@ export class Player {
     if (name === 'shift') { this.gear = null; this.auto = false; e.car_automatic(car, 0); e.car_shift(car, a) }
     if (name === 'drive') {
       if (this.mode !== 'drive') { this.mode = 'drive'; this.gain = 0; if (this.on) e.car_start(car) }
-      e.car_pedals(car, a.throttle, a.brake)
+      this.feet = [a.throttle, a.brake]; e.car_pedals(car, ...this.feet)
       if (a.gear !== undefined) { this.auto = a.gear === 'auto'; this.gear = this.auto ? null : a.gear; e.car_automatic(car, +this.auto) }
     }
     if (name === 'follow') {
@@ -111,9 +111,14 @@ export class Player {
       out[2 * i] *= this.gain; out[2 * i + 1] *= this.gain
     }
     if (this.next && this.gain === 0) {
-      const [plan, seed] = this.next, held = this.held ?? []
+      const [plan, seed, keep] = this.next, held = this.held ?? [], was = this.mode === 'drive' && this.on && this.state(), { auto, gear } = this
       this.next = this.held = null; this.on = false
       this.load(plan, seed)
+      // The new engine takes over the moving car, with the pedals and the gearbox as they were.
+      if (keep && was && was.running === 'running') {
+        this.on = true; this.auto = auto; this.gear = gear !== null && gear <= plan.feel.gears ? gear : null
+        e.car_roll(this.car, was.rpm, was.speed, was.gear); e.car_pedals(this.car, ...this.feet); e.car_automatic(this.car, +auto)
+      } else if (keep && was && was.running === 'starting') this.command('start')
       for (const c of held) this.command(...c)
     }
     return out
