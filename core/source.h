@@ -78,6 +78,11 @@ struct Source {
     float sharpNoise, sharpLow, loudest;
     float tip[2], jet[2], jetLow[2], gust[2], net[2], swing[2], slosh[2], turned[2], eddy[2], felt[2][2];
     float gasT[2], wallT[2], tipT[2], portT[2], thin[2], outMass[2], outHeat[2];
+    struct Blast { float age, wait, burn, peak, fine, soft, low, high; } blast[8]; // seconds, peak against a full pull. Free at peak 0.
+    Ring body, hum;
+    float hush; // how far a bang covers the engine, 0..1
+    float calm; // s until the next may go off
+    float armed; // s that mixture in the pipe may still go off outside, see begin()
     float rich[2], bang[2], bangLeft[2], bangRate[2];
     double tally[6]; // J: fuel burnt, work, out through valves, in through valves, walls. Then kg trapped.
     float part[6];   // the same within this block
@@ -131,6 +136,7 @@ struct Source {
         // The jet leaving the tip keeps its speed: one head, plus friction of the tail pipe.
         exitDrag = (1 + 20 * f[tailM] / f[tailMm]) * R * 650 / (2 * P0 * pipeArea[5] * pipeArea[5]);
         headerDrag = R * 900 / (2 * P0 * pipeArea[0] * pipeArea[0]);
+        tuneHum();
         runnerDrag = R * manifold / (2 * P0 * bore(f[runnerMm]) * bore(f[runnerMm]));
         sharp = .87f / P0 * f[steepening];
         for (int i = 0; i < Taps; i++) { // windowed sinc, half band
@@ -245,6 +251,9 @@ struct Source {
         if (f[camRpm] > 0) camOn = camOn ? rpm > f[camRpm] - 150 && camLoad > .1f : rpm > f[camRpm] && camLoad > .25f;
         sparkOn = spark, fuelOn = fuel;
         above = clamp(1.25f * (rpm / f[idleRpm] - 1.2f), 0, 1);
+        // Backfire is for fuel sent through unburnt on purpose, by a cut or without a spark. An idle that misses stays small.
+        if (above > 0 && ((cutShare > 0 && cutFuel > 0) || (spark < .5f && fuel > 0))) armed = .5f;
+        else if (armed > 0) armed -= n / (rate * .5f);
         frames = 2 * n;
         sum = 0;
         for (int b = 0; b < 2; b++) {
@@ -339,9 +348,61 @@ struct Source {
         float weak = clamp((plug - .5f) * 3, 0, 1) + clamp((c.length - 120) * .012f, 0, 1);
         c.energy = c.gas.fuel * clamp((.97f - weak) * (1 + rough * c.scatter), 0, .99f);
     }
+    // Mixture that burns where it leaves the tailpipe goes off as a small explosion in three stages. The pressure jumps in a
+    // tenth of a millisecond. For some milliseconds the gas burns in torn shreds, as loud as it can get: that is the crack.
+    // The push also sets off the exhaust behind it, where muffler and tailpipe hum like a bottle: that is the boom. There is
+    // little in between. A larger explosion burns longer, by the cube root of its heat.
+    void explode(float size, float wait) {
+        Blast *free = blast;
+        for (auto &x : blast) if (x.peak == 0) { free = &x; break; }
+        const float reach = expo(loge(size) / 3);
+        *free = {0, wait, f[afterfireMs] * .001f * reach * (1 + .3f * noise()), f[afterfire] * reach * reach, 0, 0, 0, 0};
+    }
+    float explosions() {
+        const float bright = clamp(2 * pi * f[afterfireHz] * dt, 0, .9f), dull = 2 * pi * 270 * dt;
+        float crack = 0, push = 0;
+        for (auto &x : blast) {
+            if (x.peak == 0 || (x.wait -= dt) > 0) continue;
+            x.age += dt;
+            const float u = x.age / x.burn, burning = 1 / (1 + u * u * u * u), front = x.age / .00034f;
+            x.fine += (noise() - x.fine) * bright, x.soft += (x.fine - x.soft) * bright, x.low += (x.soft - x.low) * dull;
+            float torn = (x.soft - x.low) * 19 * burning;
+            torn /= 1 + absolute(torn); // it cannot get louder than the gas can leave
+            x.high += (torn - x.high) * clamp(bright * 1.5f, 0, .9f);
+            crack += x.peak * (2.4f * x.high + (front < 12 ? .9f * (1 - front) * expo(-front) : 0));
+            push += x.peak * burning;
+            if (x.age > .1f) x.peak = 0;
+        }
+        const float loud = clamp(.36f * absolute(crack), 0, 1);
+        hush = loud > hush ? loud : hush * (1 - dt / .06f);
+        return crack + (4 + 4 * f[afterfireRing]) * body.tick(push) + 1.6f * f[afterfireRing] * hum.tick(push);
+    }
+    void tuneHum() {
+        // The hot gas carries sound at about 560 m/s. Muffler volume and tailpipe hum like a bottle: a larger muffler or a
+        // longer, thinner tailpipe is deeper. The whole length from collector to tip has a note too, with half a wave in it.
+        // Packing takes the strength out of both, so an open exhaust rings on.
+        const float volume = pipeArea[2] * (f[boxARatio] * f[boxAM] + f[boxBRatio] * f[boxBM]);
+        const float bottle = 560 / (2 * pi) * root(pipeArea[5] / (volume * (f[tailM] + .0006f * f[tailMm])));
+        const float pipe = 560 / (2 * (f[midM] + f[boxAM] + f[linkM] + f[boxBM] + f[tailM]));
+        const float open = 1 - .5f * (f[boxALoss] + f[boxBLoss]), rings = (.4f + 1.2f * open) * (.6f + .4f * f[afterfireRing]);
+        body.set(tangent(pi * clamp(bottle, 35, 220) / rate), 1.8f * rings);
+        hum.set(tangent(pi * clamp(pipe, 35, 220) / rate), 4.7f * rings);
+    }
     void light(int b, bool flame) {
         // Mixture in the pipe lights on hot metal, or when the next flame gas reaches it.
         float full = mixtureHeat * 1.177f * swept, hot = clamp((wallT[b] - 520) / 250, 0, 1);
+        if (f[afterfire] > 0 && armed > 0) {
+            if (calm > 0 || rich[b] < .12f * full || .5f + .5f * noise() > 1.5f * hot) return;
+            const float size = clamp(rich[b] / full * (.55f + .45f * noise()), .03f, 1);
+            rich[b] = 0;
+            explode(size, 0);
+            float wait = 0; // pockets of mixture that the first one lights
+            for (int i = 0; i < 2; i++)
+                if (.5f + .5f * noise() < .4f) wait += .02f + .012f * noise(), explode(size * (.35f + .25f * noise()), wait);
+            calm = (.015f + .09f * (.5f + .5f * noise()) * (.4f + size)) / clamp(.1f + .9f * f[afterfire], 0, 1); // a small setting is rarer too
+            if (size > loudest) loudest = size;
+            return;
+        }
         if (rich[b] < .1f * full || .5f + .5f * noise() > hot * (flame ? .45f : .16f)) return;
         // Cold walls and burnt gas stop part of it, and a pipe holds no more than about a third of a charge.
         // The flame needs a dozen milliseconds to run through it, as turbulent flames do at ten or twenty m/s.
@@ -601,7 +662,8 @@ struct Source {
             second[0].back.put(now, pa - second[0].a), mid[0].forth.put(now, pa - mid[0].b);
             second[1].back.put(now, pb - second[1].a), mid[1].forth.put(now, pb - mid[1].b);
         }
-        float air = 0;
+        float air = 0, boom = 0;
+        if (f[afterfire] > 0) calm -= dt, boom = explosions() / gain[0];
         for (int b = 0; b < (merge ? 1 : 2); b++) {
             boxA[b].read(now); // waves spread out in a chamber and do not steepen
             link[b].read(now, sharp);
@@ -622,7 +684,7 @@ struct Source {
             // The air outside feels the volume that comes out, not its mass. Hot gas is thin, so the same wave
             // moves more of it: that is why a firing engine is louder than one that only pumps.
             thin[b] += (tipT[b] * (1 / 650.f) - thin[b]) * .002f;
-            out[b].put(now, (wave - tip[b]) * thin[b]);
+            out[b].put(now, (wave - tip[b]) * thin[b] * (1 - .53f * hush) + boom);
             // Jet: noise around .2 speed / bore, growing with the square of the speed, as eddies at the
             // end of a pipe do while the pipe is narrow against the wavelength. The eddies need
             // about ten bores of travel to build up, so the jet follows a smoothed speed.

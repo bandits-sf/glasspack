@@ -130,6 +130,7 @@ struct alignas(16) Car {
     double hold, sinceBeat;  // launch limiter, degrees
     double glow, group;      // crackle: heat of the exhaust 0..1, s left in this group of bangs
     bool lively;             // fuel is coming in this group
+    bool explosive;          // it burns outside, see afterfire in engine.h
     int burns, slot;         // of the first turns, to choose which cylinders miss
     bool miss;
     Chance chance, startChance;
@@ -168,6 +169,14 @@ struct alignas(16) Car {
         waited = made = 0, work = led = 0, ignited = stopping = false;
         given = asked;
         return startSteps;
+    }
+    void roll(double at, double fast, int in) {
+        speed = larger(0, fast), gear = int(clamp(in, 0, top));
+        while (gear && gear < top && speed * per(gear) > redline * .97) gear++;
+        const bool closed = gear && speed * per(gear) >= idle; // below that the driver is still on the clutch
+        rpm = clamp(closed ? speed * per(gear) : at, idle, redline);
+        mean = last = rpm, lit = 3, grip = clutch = closed ? 1 : 0, hang = 1, tail = .6, glow = .5;
+        ignition = Running, starter = {}, starter.left = true;
     }
     void stop() {
         if (startSteps) stopping = true;
@@ -333,7 +342,9 @@ struct alignas(16) Car {
         if ((group -= dt) < 0) {
             const double c = chance();
             lively = !lively;
-            group = lively ? .02 + .06 * c : .05 + .28 * c * (2 - glow);
+            // Explosions at the tailpipe have pauses of their own, so mixture comes for longer.
+            if (explosive) group = lively ? .06 + .16 * c : .03 + .2 * c * (1.6 - glow);
+            else group = lively ? .02 + .06 * c : .05 + .28 * c * (2 - glow);
         }
         late = f[crackleSpark];
         if (lively) dropped = f[crackleShare];
@@ -497,6 +508,7 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     for (int i = 0; i < CarFieldCount; i++) c->f[i] = data[1 + i];
     const float *s = spec + 2;
     c->litres = s[litres], c->idle = s[idleRpm], c->redline = s[redlineRpm], c->cylinders = int(spec[1]);
+    c->explosive = s[afterfire] > 0;
     c->peak = levels[4], c->dt = Step / double(rate), c->top = int(c->f[gears]);
     // The car weighs what gives the first-gear pull asked for, less 17% for friction.
     c->weight = (c->peak * c->per(1)) / Rpm / c->f[pull] / .83;
@@ -509,6 +521,11 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     return c;
 }
 int car_start(Car *c) { return c ? c->start() * Step : 0; }
+int car_roll(Car *c, float rpm, float speed, int gear) {
+    if (!c || c->startSteps || !(rpm >= 0 && rpm <= 20000) || !(speed >= 0 && speed < 200)) return 0;
+    c->roll(rpm, speed, gear);
+    return 1;
+}
 int car_stop(Car *c) {
     if (!c) return 0;
     c->stop();

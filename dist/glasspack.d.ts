@@ -131,6 +131,14 @@ export interface Dimensions {
   ivLift2Mm: number
   /** Outside microphones: 0 side by side behind the right corner, 1 one behind each tailpipe. Wider lets the two sides beat. 0 to 1 0..1. */
   micSpread: number
+  /** Backfire when the driver lets go of the gas at high revs. 0 is none, 1 plenty. Less is quieter and rarer. Needs a crackle, see car.h. 0 to 2 ratio. */
+  afterfire: number
+  /** How long a large explosion burns. Longer is a tear, shorter a snap. 1.5 to 12 ms. */
+  afterfireMs: number
+  /** Brightness of the crack. 500 to 3000 Hz. */
+  afterfireHz: number
+  /** How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts. 0 to 2 ratio. */
+  afterfireRing: number
 }
 /** The car around the engine: weight, gears, limiter, crackle. */
 export interface Driving {
@@ -238,8 +246,9 @@ export interface Engine {
   shift(by: 1 | -1): void
   /** Your game moves the car. Call it every frame. speed in m/s, gear 0 for neutral. */
   follow(input: { rpm: number; throttle: number; speed?: number; gear?: number }): void
-  /** Swaps in another engine with a short fade. It starts switched off. False if a later change overtook this one. */
-  change(car: Car, options?: { seed?: number }): Promise<boolean>
+  /** Swaps in another engine with a short fade. It starts switched off. With keep, a running built-in car drives on with
+   * the new engine at the same road speed. False if a later change overtook this one. */
+  change(car: Car, options?: { seed?: number; keep?: boolean }): Promise<boolean>
   /** Where the listener is. */
   place: Place
   /** Which parts are heard. */

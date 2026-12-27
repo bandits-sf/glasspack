@@ -63,8 +63,9 @@ export interface Engine {
   shift(by: 1 | -1): void
   /** Your game moves the car. Call it every frame. speed in m/s, gear 0 for neutral. */
   follow(input: { rpm: number; throttle: number; speed?: number; gear?: number }): void
-  /** Swaps in another engine with a short fade. It starts switched off. False if a later change overtook this one. */
-  change(car: Car, options?: { seed?: number }): Promise<boolean>
+  /** Swaps in another engine with a short fade. It starts switched off. With keep, a running built-in car drives on with
+   * the new engine at the same road speed. False if a later change overtook this one. */
+  change(car: Car, options?: { seed?: number; keep?: boolean }): Promise<boolean>
   /** Where the listener is. */
   place: Place
   /** Which parts are heard. */

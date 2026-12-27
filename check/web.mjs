@@ -46,6 +46,25 @@ const g = make('inline-4'); g.command('start'); run(g, 1)
 g.command('drive', { throttle: 0.6, brake: 0, gear: 2 }); run(g, 3); assert.equal(g.state().gear, 2); assert.equal(g.state().automatic, false)
 g.command('shift', 1); run(g, 1); assert.equal(g.state().gear, 3)
 g.command('drive', { throttle: 0.2, brake: 0, gear: 'auto' }); assert.equal(g.state().automatic, true)
+// A changed engine takes over the moving car, whatever the car was doing.
+const swap = (p, id = 'v8') => p.command('load', pack(describe(id), RATE), 3, true)
+const soft = make('v8'); soft.command('start'); run(soft, 1.5); soft.command('drive', { throttle: 0.3, brake: 0, gear: 1 })
+for (let i = 0; i < 400 && soft.state().speed < 0.9; i++) run(soft, 0.01)
+swap(soft); run(soft, 1.5); assert.equal(soft.state().gear, 1, 'a change while pulling away drops the gear'); assert.ok(soft.state().speed > 3, 'and the drive')
+const early = make('v8'); early.command('start'); early.command('drive', { throttle: 1, brake: 0, gear: 0 }); run(early, 0.2); swap(early); run(early, 3)
+assert.equal(early.state().throttle, 1, 'a change during the start forgets the pedal'); assert.equal(early.state().automatic, false, 'and the gearbox')
+const twice = make('v8'); twice.command('start'); run(twice, 1.5); twice.command('drive', { throttle: 1, brake: 0 }); run(twice, 1)
+swap(twice); twice.render(128); twice.command('drive', { throttle: 0, brake: 0 }); swap(twice); run(twice, 1); assert.equal(twice.state().throttle, 0, 'two quick changes lose the pedal between them')
+// Backfire belongs to lifting off, so an idling race engine is as quiet as without it.
+for (const id of ['v8-race', 'v8-flat-race', 'v12-race']) {
+  const [without, with_] = [0, 1].map((afterfire) => { const r = describe({ base: id, afterfire }); r.levels = cars[id].levels; const p = new Player(module, RATE, pack(r, RATE), 1); p.command('start'); run(p, 3); return run(p, 10).peak })
+  assert.ok(with_ < 1.3 * without, `${id} bangs at idle, ${with_} against ${without}`)
+}
+// A whole record saved before backfire existed still works.
+const old = structuredClone(cars.v8); for (const n of Object.keys(old.engine)) if (n.startsWith('afterfire')) delete old.engine[n]
+assert.deepEqual(pack(describe(old), RATE).spec, pack(describe('v8'), RATE).spec)
+// An engine without any torque is refused before it reaches the audio thread.
+await assert.rejects(check({ base: 'inline-6-race', valveNoise: 2 }), /do not make an engine that runs/)
 // Own dimensions, and mistakes answered with a fix.
 assert.ok((await check({ base: 'v8', litres: 6.2, midMm: 70 })).ok)
 for (const [car, words] of [['v88', /Did you mean "v8"/], [{ liters: 3 }, /Did you mean "litres"/], [{ litres: 99 }, /from 0.2 to 12/], [{ base: 'v8', gear2: 9 }, /below the gear before/]]) await assert.rejects(check(car), words)

@@ -70,12 +70,12 @@ export async function createEngine(context, car = 'v8', { seed = random() } = {}
     follow({ rpm, throttle, speed = 0, gear = speed > 1 ? 1 : 0 }) {
       send('follow', { rpm: number('rpm', rpm), throttle: share('throttle', throttle), speed: number('speed', speed), gear: number('gear', gear) })
     },
-    // Another engine in the same place, with a short fade. It starts switched off.
-    async change(next, { seed = random() } = {}) {
+    // Another engine in the same place, with a short fade. It starts switched off, or with keep it takes over the moving car.
+    async change(next, { seed = random(), keep = false } = {}) {
       const mine = ++turn, plan = await prepare(next, context.sampleRate)
       if (mine !== turn) return false // a later change has overtaken this one
-      pedals = { throttle: 0, brake: 0 }
-      send('load', plan, seed)
+      if (!keep) pedals = { throttle: 0, brake: 0 }
+      send('load', plan, seed, keep)
       return true
     },
     get place() { return place },

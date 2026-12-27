@@ -64,7 +64,11 @@
     "ivc2Deg": 598,
     "evLift2Mm": 10,
     "ivLift2Mm": 10.5,
-    "micSpread": 0
+    "micSpread": 0,
+    "afterfire": 0,
+    "afterfireMs": 4,
+    "afterfireHz": 3000,
+    "afterfireRing": 1
   },
   "cylinders": [
     { "angle": 0, "side": 0, "headerM": 0.43, "runnerM": 0.45, "charge": 1.03, "place": -1 },

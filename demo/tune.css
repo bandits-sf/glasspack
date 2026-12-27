@@ -1,0 +1,41 @@
+/* The tuning panel. Closed at first. On a wide window it stands beside the page, otherwise it covers all but the pedals. */
+#tune{position:fixed;z-index:5;inset:0 0 0 auto;width:420px;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);background:var(--bg);border-left:2px solid var(--ink);transition:background-color .35s}
+@media(min-width:1024px){.tuning #page{margin-right:420px}}
+@media(max-width:1023px){.tuning{overflow:hidden}#tune{inset:0 0 auto;width:auto;height:var(--low,60svh);border:0;border-bottom:2px solid var(--ink)}}
+#who{display:flex;gap:8px;align-items:center;padding:10px 10px 0 16px}
+#who button{padding:0;border-color:transparent;background:none}#who svg{width:20px;height:20px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+#acts{display:flex;gap:6px;padding:4px 16px 12px}#acts button{padding:0 14px}#pull{flex:1}
+#called{flex:1;min-height:44px;padding:0;border:0;background:none;font-size:24px;font-weight:850;font-stretch:112%;letter-spacing:-.02em;text-overflow:ellipsis}
+#called::placeholder{color:inherit;opacity:1}
+#called:focus-visible{outline-offset:0;border-radius:8px}
+#tabs{display:flex;border-block:2px solid var(--ink);overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:1 0 auto;border:0;border-radius:0;background:none;padding:0 9px;font-size:15px}
+#tabs button+button{border-left:2px solid var(--ink)}
+#tabs [aria-selected=true]{background:var(--ink);color:var(--bg)}
+#tabs button:focus-visible{outline-offset:-6px;outline-color:currentColor}
+#body{overflow-y:auto;padding:6px 16px 18px;outline-offset:-4px;scrollbar-color:var(--ink) transparent}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;padding:10px 0 4px}
+.set+.set{border-top:2px solid var(--soft)}
+.set>label,.set>.label{font-weight:750}
+.set small{grid-column:1/-1;font-size:14px;line-height:1.35}
+.set .ends{display:flex;justify-content:space-between;font-weight:600;margin-top:-8px}
+.set input[type=range]{grid-column:1/-1;height:36px}
+.num{display:flex;align-items:center;gap:6px;font-weight:700;font-variant-numeric:tabular-nums}
+.num input{width:84px;min-height:40px;padding:0 8px;text-align:right;border:2px solid var(--ink);border-radius:10px;background:none;font-weight:750;appearance:textfield;-moz-appearance:textfield}
+.num input::-webkit-inner-spin-button{display:none}
+.num span{min-width:2.6em}
+.undo{min-width:44px;min-height:40px;padding:0;border-color:transparent;background:none;font-size:20px;line-height:1}
+.undo.off{visibility:hidden}.set>.undo{order:-1}.set>label,.set>.label{order:-2}
+.set .choice{grid-column:1/-1;display:flex;gap:6px;margin:6px 0 8px}.choice button{flex:1 1 0;padding:0 8px}
+#chart{display:block;width:100%;height:150px;margin:10px 0 2px;overflow:visible}
+#chart path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}#chart .way{stroke-width:4;stroke-linejoin:round}#chart .faint{opacity:.35}
+.axis{display:flex;justify-content:space-between;font-size:14px;font-weight:650}
+.gear{display:grid;grid-template-columns:22px minmax(0,1fr) 78px 82px;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-weight:700}
+.gear b{font-size:20px;font-weight:900}.gear .num input{width:78px}.gear output{text-align:right}
+#find{width:100%;min-height:44px;margin:10px 0 4px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;background:none}
+#find::placeholder{color:inherit;opacity:.8}
+.exact{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 8px;align-items:center;padding:8px 0;border-top:2px solid var(--soft)}
+.exact .undo{order:-1}.exact label{order:-2;font-weight:750;overflow-wrap:anywhere}.exact small{grid-column:1/-1;font-size:14px;line-height:1.35}
+#code-copy{margin-top:16px;width:100%}
+
+@media(max-width:699px){.gear{grid-template-columns:18px minmax(0,1fr) 70px 74px;gap:8px}.gear .num input{width:70px}}
