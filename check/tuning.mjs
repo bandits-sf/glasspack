@@ -36,7 +36,7 @@ for (const id of mine) {
 }
 // Links that people cut, mistype or make up.
 for (const bad of ['', '%', 'engine=__proto__', 'engine=v99&litres=5', 'engine=v8&litres=abc&nothing=3', 'engine=v8&gears=1_2_3', 'engine=v8&gears=', 'engine=v8&.toString=4&.gears=9', 'engine=v8&litres=1e999&idleRpm=-5&.evMm=9999']) describe(toCar(fromLink(bad)))
-assert.equal(fromLink('engine=v8&litres=99').set.litres, 9); assert.equal(fromLink('engine=v8&name=' + 'x'.repeat(99)).name.length, 40)
+assert.equal(fromLink('engine=v8&litres=99').set.litres, 9); assert.equal(fromLink('engine=v8&bright=8000').set.bright, 3000); assert.equal(fromLink('engine=v8&name=' + 'x'.repeat(99)).name.length, 40)
 assert.ok(!('gears' in fromLink('engine=v8&gears=1_2_3').set))
 assert.match(toCode({ ...plain('v8'), set: { litres: 6.2 } }), /base: 'v8',\n  .*litres: 6\.2,/s)
 assert.ok(dimensions.length > 50); assert.equal(value(plain('v8'), 'litres'), cars.v8.engine.litres)

@@ -86,7 +86,7 @@ F(ivLift2Mm, "mm", 4, 18, "Second set: intake valve lift. More lift is a louder 
 F(micSpread, "0..1", 0, 1, "Outside microphones: 0 side by side behind the right corner, 1 one behind each tailpipe. Wider lets the two sides beat.") \
 F(afterfire, "ratio", 0, 2, "Backfire when the driver lets go of the gas at high revs. 0 is none, 1 plenty. Less is quieter and rarer. Needs a crackle, see car.h.") \
 F(afterfireMs, "ms", 1.5, 12, "How long a large explosion burns. Longer is a tear, shorter a snap.") \
-F(afterfireHz, "Hz", 500, 8000, "Brightness of the crack.") \
+F(afterfireHz, "Hz", 500, 3000, "Brightness of the crack.") \
 F(afterfireRing, "ratio", 0, 2, "How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts.")
 #define ENGINE_ROWS(F) \
 F(angle, "deg", 0, 719.9, "Firing angle. The spacing sets the beat.") \

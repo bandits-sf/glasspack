@@ -135,7 +135,7 @@ export interface Dimensions {
   afterfire: number
   /** How long a large explosion burns. Longer is a tear, shorter a snap. 1.5 to 12 ms. */
   afterfireMs: number
-  /** Brightness of the crack. 500 to 8000 Hz. */
+  /** Brightness of the crack. 500 to 3000 Hz. */
   afterfireHz: number
   /** How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts. 0 to 2 ratio. */
   afterfireRing: number

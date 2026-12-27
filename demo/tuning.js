@@ -28,7 +28,7 @@ export const controls = [
   { id: 'join', tab: 'exhaust', name: 'Where the two sides meet', options: ['Never', 'Cross pipe', 'One pipe'] },
   { id: 'backfire', tab: 'backfire', name: 'Amount', unit: '%', low: 0, high: 200, step: 5, ends: ['None', 'Violent'], note: 'When you let go of the gas at high revs. Less is quieter and rarer.' },
   { id: 'crack', tab: 'backfire', name: 'Crack', unit: 'ms', low: 1.5, high: 12, step: 0.1, ends: ['Snap', 'Tear'], note: 'How long each explosion burns.' },
-  { id: 'bright', tab: 'backfire', name: 'Spark', unit: 'Hz', low: 500, high: 8000, step: 50, ends: ['Dull', 'Bright'] },
+  { id: 'bright', tab: 'backfire', name: 'Spark', unit: 'Hz', low: 500, high: 3000, step: 50, ends: ['Dull', 'Bright'] },
   { id: 'ring', tab: 'backfire', name: 'Boom', unit: '%', low: 0, high: 200, step: 5, ends: ['Dry', 'Booming'], note: 'The exhaust hums after each explosion. Muffler and tailpipe set its note.' },
   { id: 'lasts', tab: 'backfire', name: 'Lasts', unit: 's', low: 0.3, high: 5, step: 0.1, note: 'How long it goes on after you let go.' },
   { id: 'final', tab: 'gears', name: 'Final drive', unit: ': 1', low: 1.5, high: 9, step: 0.05, ends: ['Long gears', 'Short gears'] },
