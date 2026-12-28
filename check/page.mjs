@@ -146,8 +146,8 @@ async function size(tag) {
   // A puff from a cylinder that the next engine does not have must not stop the picture.
   await p.evaluate(async (l) => {
     const { createEngineView } = await import('/view.js'), c = document.createElement('canvas'), v = createEngineView(c), on = { state: 'run', rpm: 6000, load: 0.5, fire: 1, gas: 1, pop: 0 }
-    for (let k = 0; k < 40; k++) { v.setEngine(l[k % 2]); for (let i = 0; i < 9; i++) v.update({ ...on, pop: i % 9 ? 0 : 1 }, 0.03) }
-  }, [data.find((e) => e.count === 12), data.find((e) => e.count === 4)])
+    for (let k = 0; k < 40; k++) { v.setEngine(l[k % l.length]); for (let i = 0; i < 9; i++) v.update({ ...on, pop: i % 9 ? 0 : 1 }, 0.03) }
+  }, [data.find((e) => e.count === 12), data.find((e) => e.count === 4), data.find((e) => e.id === 'rotary-4-race'), data.find((e) => e.id === 'rotary-2')])
   const [a, b, c] = data.filter((e) => e.group === 'boxer-4')
   await t.pick(a); await p.click('#power'); await p.waitForTimeout(2800)
   assert.ok(Math.abs((await t.rpm()) / a.idle - 1) < 0.25, 'idle ' + (await t.rpm()))

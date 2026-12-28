@@ -4,13 +4,13 @@ Live engine sound for games. Try it: **https://glasspack.vercel.app**
 
 ![The demo](demo/preview.png)
 
-Glasspack computes the gas moving through an engine's cylinders, valves and pipes, and plays what leaves them. There are no recordings to license, loop or blend. It holds 27 engines, from an inline four to a V12, in one JavaScript file with no dependencies. The core is C++ with a plain C interface, for engines other than the web.
+Glasspack computes the gas moving through an engine's cylinders, valves and pipes, and plays what leaves them. There are no recordings to license, loop or blend. It holds 30 engines, from an inline four to a V12 and a four-rotor, in one JavaScript file with no dependencies. The core is C++ with a plain C interface, for engines other than the web.
 
 A glasspack is a muffler with a perforated tube wrapped in glass fibre. The mufflers here have packing too.
 
 ## Use it on the web
 
-Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 61 KB when compressed.
+Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 66 KB when compressed.
 
 ```js
 import { createEngine } from './glasspack.js'
@@ -49,19 +49,19 @@ const { rpm, speed, gear } = engine.state
 
 ## Build your own engine
 
-Start from one of the 27 and change its dimensions:
+Start from one of the 30 and change its dimensions:
 
 ```js
 const engine = await createEngine(audio, { base: 'v8', litres: 6.2, redlineRpm: 7000 })
 ```
 
-Every engine can backfire when the driver lets go of the gas at high revs. The five race engines do so from the start, and the other 22 do not. `afterfire` sets how much, from 0 for none to 2, and `afterfireRing` how much the exhaust booms after each bang. Mufflers and tailpipe set the note of the boom.
+Every engine can backfire when the driver lets go of the gas at high revs. The seven race engines do so from the start, and the other 23 do not. `afterfire` sets how much, from 0 for none to 2, and `afterfireRing` how much the exhaust booms after each bang. Mufflers and tailpipe set the note of the boom.
 
 ```js
 const engine = await createEngine(audio, { base: 'v8-flat', afterfire: 0.6 })
 ```
 
-Every engine can have a turbo or a supercharger. They are off in all 27, and each engine comes with a size that fits. They are computed like the rest: they press air into the engine, which raises the torque, and their sounds follow from that air.
+Every engine can have a turbo or a supercharger. They are off in all 30, and each engine comes with a size that fits. They are computed like the rest: they press air into the engine, which raises the torque, and their sounds follow from that air.
 
 ```js
 const engine = await createEngine(audio, { base: 'inline-6', charger: 1, boostBar: 1.2 })
@@ -85,6 +85,15 @@ const engine = await createEngine(audio, { base: 'inline-6', charger: 1, boostBa
 
 Blowoff and flutter come when the throttle shuts, so send the real pedal. All of it is heard as part of the intake.
 
+Three of the engines are rotaries: `rotary-2`, `rotary-2-race` and `rotary-4-race`. In a rotary, each entry of `cylinders` is a rotor, from one to four, and `litres` counts one chamber of each. The rotors fire evenly when their angles divide 360:
+
+```js
+const [rotor] = cars['rotary-2'].cylinders // import { cars, createEngine } from './glasspack.js'
+const engine = await createEngine(audio, { base: 'rotary-2', litres: 1.95, cylinders: [0, 120, 240].map((angle, i) => ({ ...rotor, angle, side: i % 2 })) })
+```
+
+`bridge` cuts a race port, as a share of the intake. From about 0.05 the idle goes brap. It has to be faster then, about 1500 rpm, or the engine stalls. Valve and burn angles are two thirds of the turn of the shaft, and lift, rod and valve noise do nothing.
+
 The Tune panel on the [demo page](https://glasspack.vercel.app) sets all of this by ear, and copies the result as code or as a link.
 
 `fields` lists every dimension with its unit, limits and effect. A mistake is answered with the name, the limits and a suggestion. A new engine takes up to a second to measure, so create it while loading. `check(car)` runs an engine silently and reports loudness, peak and cost, for tests and for tools that cannot listen.
@@ -98,7 +107,7 @@ The Tune panel on the [demo page](https://glasspack.vercel.app) sets all of this
 | Folder | |
 |---|---|
 | `core` | The sound and the car, in C++17, and the compiled `engine.wasm`. |
-| `cars` | The 27 engines, one JSON file each. |
+| `cars` | The 30 engines, one JSON file each. |
 | `web` | The web package. `npm run build` joins it with the core and cars into `dist`. |
 | `demo` | The page at glasspack.vercel.app, made only with the public functions. |
 | `check` | `npm run check`. `node check/page.mjs` and `node check/tune.mjs` also drive the demo and its tuning panel in Chrome. |

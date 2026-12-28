@@ -9,15 +9,19 @@ const TYRE = 2 // m the car rolls per turn of a wheel
 const PER_SECOND = 60 / (2 * Math.PI) // rpm in one radian per second
 const FRICTION = 0.83 // of the peak torque that reaches the wheels, as in core/car.cpp
 export const MOST_GEARS = 8
+const isRotary = (base) => cars[base].engine.rotary > 0
 
 // step: of the slider. ends: what the two ends of the slider mean. A control without them has numbers that speak for themselves.
+// first: value of the first option, 0 if there is none. rotary: only for rotaries if true, only for pistons if false.
 export const controls = [
-  { id: 'litres', tab: 'engine', name: 'Size', unit: 'L', low: 0.8, high: 9, step: 0.1, note: 'Valves and pipes grow with it.' },
+  { id: 'rotors', tab: 'engine', rotary: true, name: 'Rotors', options: ['1', '2', '3', '4'], first: 1, note: 'Each adds as many pulses as two cylinders.' },
+  { id: 'litres', tab: 'engine', name: 'Size', unit: 'L', low: 0.8, high: 9, step: 0.05, note: 'Ports and pipes grow with it.' },
   { id: 'redlineRpm', tab: 'engine', name: 'Redline', unit: 'rpm', low: 3000, high: 12000, step: 100 },
   { id: 'idleRpm', tab: 'engine', name: 'Idle', unit: 'rpm', low: 500, high: 1800, step: 25 },
-  { id: 'overlap', tab: 'engine', name: 'Cam overlap', unit: '°', low: 0, high: 100, step: 1, ends: ['Smooth idle', 'Lumpy idle'] },
+  { id: 'bridge', tab: 'engine', rotary: true, name: 'Race port', unit: '%', low: 0, high: 8, step: 1, ends: ['Smooth idle', 'Brap'], note: 'Idle rises with it.' },
+  { id: 'overlap', tab: 'engine', rotary: false, name: 'Cam overlap', unit: '°', low: 0, high: 100, step: 1, ends: ['Smooth idle', 'Lumpy idle'] },
   { id: 'compression', tab: 'engine', name: 'Compression', unit: ': 1', low: 7, high: 15, step: 0.1 },
-  { id: 'boreStroke', tab: 'engine', name: 'Bore over stroke', unit: '', low: 0.7, high: 1.6, step: 0.01, ends: ['Long stroke', 'Short stroke'] },
+  { id: 'boreStroke', tab: 'engine', rotary: false, name: 'Bore over stroke', unit: '', low: 0.7, high: 1.6, step: 0.01, ends: ['Long stroke', 'Short stroke'] },
   { id: 'flywheel', tab: 'engine', name: 'Flywheel', unit: 'kg m²', low: 0.03, high: 0.8, step: 0.01, ends: ['Revs jump', 'Revs build'] },
   { id: 'muffler', tab: 'exhaust', name: 'Muffler', unit: '%', low: 0, high: 100, step: 1, ends: ['Open', 'Muffled'] },
   { id: 'steepening', tab: 'exhaust', name: 'Rasp', unit: '', low: 0, high: 2, step: 0.01, ends: ['Round', 'Raspy'] },
@@ -42,6 +46,7 @@ export const controls = [
   { id: 'final', tab: 'gears', name: 'Final drive', unit: ': 1', low: 1.5, high: 9, step: 0.05, ends: ['Long gears', 'Short gears'] },
   { id: 'weight', tab: 'gears', name: 'Car weight', unit: '%', low: 30, high: 300, step: 5, ends: ['Light', 'Heavy'], note: '100% is the car as it is.' },
 ]
+export const fits = (base, c) => c.rotary === undefined || c.rotary === isRotary(base)
 const byId = Object.fromEntries(controls.map((c) => [c.id, c])), boost = controls.filter((c) => c.tab === 'boost').map((c) => c.id)
 // Ready-made chargers. size, whistle and boostNoise are against those that fit the engine. What they leave out stays as it is there.
 export const presets = [
@@ -56,13 +61,16 @@ export const presets = [
 // Dimensions that a control above already sets by itself, or that only the gear list may set.
 const taken = new Set([...boost, 'rotary', 'bridge', 'litres', 'redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'crankInertia', 'steepening', 'tailM', 'tailMm', 'join', 'topSpeed', 'pull', 'gears', 'afterfire', 'afterfireMs', 'afterfireHz', 'afterfireRing', 'crackleSeconds'])
 export const dimensions = [...fields.engine, ...fields.driving].filter((f) => !taken.has(f.name) && !/^gear\d$/.test(f.name))
+// A rotary has no rods and cams, and ports instead of valves.
+const swap = { valve: 'port', cylinder: 'chamber', piston: 'rotor' }
+export const dimensionsOf = (base) => !isRotary(base) ? dimensions : dimensions.filter((f) => !/^(rodRatio|valveHit|camRpm|[ei]v([oc]2Deg|Lift2?Mm))$/.test(f.name)).map((f) => ({ ...f, note: f.note.replace(/valve|cylinder|piston/g, (w) => swap[w]) }))
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length
 const gearsOf = (d) => Array.from({ length: d.gears }, (_, i) => d[`gear${i + 1}`])
 const torque = (car) => car.levels[48000].torque
 const kilos = (d, redline, peak) => (peak * ((redline / d.topSpeed) * (d.gear1 / d[`gear${d.gears}`]))) / PER_SECOND / d.pull / FRICTION
 
-// Where every control stands for one of the 27 engines.
+// Where every control stands for one of the engines.
 const starts = new Map()
 export function start(base) {
   if (starts.has(base)) return starts.get(base)
@@ -72,6 +80,7 @@ export function start(base) {
     muffler: (100 * e.boxALoss) / 0.95, steepening: e.steepening, headers: 100 * middle, uneven: (100 * Math.max(...runs.map((r) => Math.abs(r - middle)))) / middle,
     tailM: e.tailM, tailMm: e.tailMm, join: e.join, backfire: 100 * e.afterfire, crack: e.afterfireMs, bright: e.afterfireHz, ring: 100 * e.afterfireRing, lasts: d.crackleSeconds || 1.8,
     final: (e.redlineRpm * TYRE) / 60 / d.topSpeed / d[`gear${d.gears}`], weight: 100, gears: gearsOf(d), ...Object.fromEntries(boost.map((id) => [id, e[id]])),
+    ...(isRotary(base) && { rotors: cylinders.length, bridge: tidy(100 * e.bridge) }),
   }
   starts.set(base, v)
   return v
@@ -80,14 +89,22 @@ export const plain = (base) => ({ base, name: '', set: {}, raw: {} })
 // Settings that count. Those of a charger do not while there is none, but the panel keeps them in case it comes back.
 const live = (design) => (value(design, 'charger') ? design.set : Object.fromEntries(Object.entries(design.set).filter(([id]) => !boost.includes(id) || (id === 'charger' && start(design.base).charger))))
 export const changed = (design) => Object.keys(live(design)).length + Object.keys(design.raw).length > 0
+// How many times the rotors it began with. More rotors of the same size are a larger engine.
+const many = (design) => (isRotary(design.base) ? value(design, 'rotors') / start(design.base).rotors : 1)
 // A larger engine comes with a wider tailpipe, a heavier flywheel and a larger charger, unless those are set too. As in toCar().
 const grown = { tailMm: ['tailMm', Math.sqrt], flywheel: ['crankInertia', (k) => k], wheelMm: ['wheelMm', Math.sqrt], reliefMm: ['reliefMm', Math.sqrt], chargeL: ['chargeL', (k) => k] }
 // Where a control stands while nobody has moved it.
 export function natural(design, id) {
   const v = start(design.base)[id]
-  if (!grown[id] || !('litres' in design.set)) return v
+  if (id === 'litres') return tidy(v * many(design))
+  // A race port stalls the engine at the idle of a street one.
+  if (id === 'idleRpm' && isRotary(design.base)) {
+    const more = value(design, 'bridge') - start(design.base).bridge
+    return more > 0 ? Math.max(v, Math.min(1700, v + 300 + 60 * more)) : v
+  }
+  if (!grown[id] || (!('litres' in design.set) && many(design) === 1)) return v
   const [name, by] = grown[id]
-  return tidy(clamp(v * by(design.set.litres / start(design.base).litres), limits[name].low, limits[name].high))
+  return tidy(clamp(v * by(value(design, 'litres') / start(design.base).litres), limits[name].low, limits[name].high))
 }
 export const value = (design, id) => design.set[id] ?? natural(design, id)
 // The settings of a design once it has this preset. It replaces all of the charger and nothing else.
@@ -110,26 +127,30 @@ const fastest = (design) => clamp(revs(design) / (value(design, 'final') * value
 export const speedIn = (design, i) => (fastest(design) * value(design, 'gears').at(-1)) / value(design, 'gears')[i] // m/s at the redline
 
 // How header lengths differ from their mean, -1..1. An engine with nearly equal headers gets a pattern of its own.
-function pattern(base) {
-  const runs = cars[base].cylinders.map((c) => c.headerM), middle = mean(runs), most = Math.max(...runs.map((r) => Math.abs(r - middle)))
+function pattern(cylinders) {
+  const runs = cylinders.map((c) => c.headerM), middle = mean(runs), most = Math.max(...runs.map((r) => Math.abs(r - middle)))
   if (most / middle > 0.001) return runs.map((r) => (r - middle) / most)
-  const raw = runs.map((_, i) => Math.sin(2.4 * i + 0.7)), off = mean(raw), size = Math.max(...raw.map((x) => Math.abs(x - off)))
+  const raw = runs.map((_, i) => Math.sin(2.4 * i + 0.7)), off = mean(raw), size = Math.max(...raw.map((x) => Math.abs(x - off))) || 1 // a single rotor differs from nothing
   return raw.map((x) => (x - off) / size)
 }
 
 // The changes to the base engine, in the form that createEngine() takes: { base, litres, ..., cylinders }.
 export function toCar(design) {
-  const { base, raw } = design, set = live(design), { engine: e, driving: d, cylinders } = cars[base], v = { ...start(base), ...set }, to = {}, moved = (id) => id in set
-  if (moved('litres')) {
-    const k = v.litres / e.litres
+  const { base, raw } = design, set = live(design), { engine: e, driving: d, cylinders } = cars[base], v = { ...start(base), litres: natural(design, 'litres'), idleRpm: natural(design, 'idleRpm'), ...set }, to = {}, moved = (id) => id in set
+  // Openings and pipes of one rotor or cylinder follow its own size, what they share follows that of the engine.
+  const more = many(design), k = v.litres / e.litres, each = k / more
+  if (moved('litres') || more !== 1) {
     const grow = (names, by) => { for (const n of names) to[n] = (e[n] ?? d[n]) * by }
-    grow(['evMm', 'ivMm', 'evLiftMm', 'ivLiftMm', 'evLift2Mm', 'ivLift2Mm'], Math.cbrt(k))
-    grow(['headerMm', 'secondaryMm', 'crossMm', 'midMm', 'tailMm', 'runnerMm', 'throttleMm', 'ductMm', 'snorkelMm', 'wheelMm', 'reliefMm'], Math.sqrt(k))
+    grow(['evMm', 'ivMm', 'evLiftMm', 'ivLiftMm', 'evLift2Mm', 'ivLift2Mm'], Math.cbrt(each))
+    grow(['headerMm', 'runnerMm'], Math.sqrt(each))
+    grow(['secondaryMm', 'crossMm', 'midMm', 'tailMm', 'throttleMm', 'ductMm', 'snorkelMm', 'wheelMm', 'reliefMm'], Math.sqrt(k))
     grow(['litres', 'plenumL', 'airboxL', 'bypassMm2', 'crankInertia', 'chargeL'], k)
   }
   for (const id of ['redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'steepening', 'tailM', 'tailMm', 'join', ...boost]) if (moved(id)) to[id] = v[id]
+  if (v.idleRpm !== e.idleRpm) to.idleRpm = v.idleRpm
   if (moved('redlineRpm') && e.camRpm) to.camRpm = (e.camRpm * v.redlineRpm) / e.redlineRpm
   if (moved('flywheel')) to.crankInertia = v.flywheel
+  if (moved('bridge')) to.bridge = v.bridge / 100
   if (moved('overlap')) { const by = (v.overlap - start(base).overlap) / 2; to.evcDeg = e.evcDeg + by; to.ivoDeg = e.ivoDeg - by }
   if (moved('muffler')) {
     const at = v.muffler / 100, was = start(base).muffler / 100, wall = (0.25 + at) / (0.25 + was)
@@ -140,15 +161,18 @@ export function toCar(design) {
     to.afterfire = v.backfire / 100; to.afterfireMs = v.crack; to.afterfireHz = v.bright; to.afterfireRing = v.ring / 100
     if (v.backfire > 0) Object.assign(to, { crackleThrottle: 0.2, crackleShare: 1, crackleSpark: 0.7, crackleSeconds: v.lasts })
   }
+  // Rotors fire evenly, one after the other within a turn of the shaft, and take turns between the two sides of the exhaust.
+  const rows = more === 1 ? cylinders : Array.from({ length: v.rotors }, (_, i) => ({ ...cylinders[i % cylinders.length], angle: (360 / v.rotors) * i, side: i % 2 }))
+  if (more !== 1) to.cylinders = rows
   if (moved('headers') || moved('uneven')) {
-    const shape = pattern(base)
-    to.cylinders = cylinders.map((c, i) => ({ ...c, headerM: tidy(clamp((v.headers / 100) * (1 + (shape[i] * v.uneven) / 100), limits.headerM.low, limits.headerM.high)) }))
+    const shape = pattern(rows)
+    to.cylinders = rows.map((c, i) => ({ ...c, headerM: tidy(clamp((v.headers / 100) * (1 + (shape[i] * v.uneven) / 100), limits.headerM.low, limits.headerM.high)) }))
   }
   if (moved('gears')) {
     to.gears = v.gears.length
     for (let i = 0; i < MOST_GEARS; i++) to[`gear${i + 1}`] = v.gears[i] ?? 0
   }
-  if (['gears', 'final', 'redlineRpm', 'weight', 'litres'].some(moved)) {
+  if (['gears', 'final', 'redlineRpm', 'weight', 'litres', 'rotors'].some(moved)) {
     const fast = fastest(design)
     const now = { gears: v.gears.length, gear1: v.gears[0], [`gear${v.gears.length}`]: v.gears.at(-1), topSpeed: fast, pull: 1 }
     to.topSpeed = fast; to.pull = kilos(now, v.redlineRpm, (torque(cars[base]) * v.litres) / e.litres) / kilos(d, e.redlineRpm, torque(cars[base])) / (v.weight / 100)
@@ -182,15 +206,15 @@ export const toHash = (design) => (changed(design) || design.name ? toLink(desig
 // Anything in a link that does not exist is left out, and numbers are brought inside their limits.
 export function fromLink(text) {
   const q = new URLSearchParams(text), base = Object.hasOwn(cars, q.get('engine') ?? '') ? q.get('engine') : 'v8', design = { base, name: (q.get('name') ?? '').slice(0, 40), set: {}, raw: {} }
-  const late = (key) => key in grown || key === 'final' // their range follows from the others
+  const late = (key) => (key === 'rotors' ? -1 : +(key in grown || key === 'final')) // their range follows from the others
   for (const [key, v] of [...q].sort((a, b) => late(a[0]) - late(b[0]))) {
     if (key === 'gears') {
       const list = v.split('_').map((g) => tidy(+g))
       if (list.length <= MOST_GEARS && list.every((g, i) => g >= 0.2 && g <= 20 && (!i || g < list[i - 1]))) design.set.gears = list
     } else if (v.trim() === '' || !Number.isFinite(+v)) continue
     else if (Object.hasOwn(byId, key)) {
-      const c = byId[key]
-      design.set[key] = c.options ? clamp(Math.round(+v), 0, c.options.length - 1) : clamp(+v, ...range(design, key))
+      const c = byId[key], first = c.first ?? 0
+      if (fits(base, c)) design.set[key] = c.options ? clamp(Math.round(+v), first, first + c.options.length - 1) : clamp(+v, ...range(design, key))
     } else if (key[0] === '.' && dimensions.some((f) => f.name === key.slice(1))) design.raw[key.slice(1)] = clamp(+v, limits[key.slice(1)].low, limits[key.slice(1)].high)
   }
   return design

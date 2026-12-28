@@ -46,6 +46,13 @@ export const halfway = (s) => {
 export const edge = (s) => Math.PI * s.ivMm * s.ivCount
 // Note rate at which the first muffler chamber holds back the most, Hz: a quarter wave fits inside it.
 export const chamber = (s) => HOT / 4 / s.boxAM
+// Rotaries. Turns of the shaft, not of the rotor, which takes three for one of its own.
+export const pulses = (s) => s.cylinders.length // each rotor fires once a turn
+export const chamberSize = (s) => s.litres / s.cylinders.length
+// Mean speed of a rotor tip along its housing at redline, m/s. Radius from the swept volume, for the shape in core/source.h.
+export const tipSpeed = (s) => 2 * Math.PI * (chamberSize(s) / 1000 * 7 * 1.31 / 5.196) ** (1 / 3) * s.redlineRpm / 180
+// Degrees of the shaft for which a chamber shares the exhaust port with the one behind it.
+export const portShare = (s) => (s.evcDeg - s.evoDeg - 240) * 1.5
 const range = (s) => `${cm(Math.min(...headers(s)))} to ${cm(Math.max(...headers(s)))} cm`
 const open = (s) => s.evcDeg - s.evoDeg
 const lag = (s) => Math.abs(s.secondaryBM - s.secondaryAM) / HOT
@@ -223,6 +230,26 @@ const own = {
     ['any', `Each cylinder holds ${whole(s.litres / 12 * 1000, 10)} millilitres, less than a 330 millilitre drinks can. At redline, each one still fires ${whole(s.redlineRpm / 120)} times a second.`],
   ],
 }
+Object.assign(own, {
+  'rotary-2': (s) => [
+    ['idle', 'A rotary has no valves to click. Its ports are plain openings that the rotor covers and uncovers as it sweeps past, so at idle you hear little but the exhaust.'],
+    ['pull', `Each side of a rotor fires once in three turns of the shaft, and a rotor has three sides. So every rotor fires once a turn, and these ${s.cylinders.length} together fire as often as an inline four.`],
+    ['high', `At ${whole(s.redlineRpm)} rpm on the dial, the rotors themselves turn only ${whole(s.redlineRpm / 3)} times a minute. The shaft turns three times as fast as the rotors on it.`],
+    ['any', `The rotor tip that opens the exhaust port for one chamber closes it for the chamber ahead. For ${whole(portShare(s))} degrees both share the port, and the fresh burn pushes exhaust into its neighbour.`],
+  ],
+  'rotary-2-race': (s) => [
+    ['idle', 'Race ports let exhaust back in at idle. The engine fires for a few turns, smothers itself, misses until it has cleared, and fires again. That is the brap, about once in every seven turns.'],
+    ['pull', 'A slot next to each intake port opens 90 degrees of the shaft before the exhaust stroke ends. It costs pull at low revs and pays it back near the redline.'],
+    ['high', `At redline, the tips of the rotors slide along their housings at about ${whole(tipSpeed(s))} metres a second. Thin seals in the tips keep the burning gas in its chamber.`],
+    ['any', 'Pistons stop and turn back twice in every turn of the crank. Nothing in a rotary does that, so counterweights can cancel nearly all of its shake.'],
+  ],
+  'rotary-4-race': (s) => [
+    ['idle', `Four rotors fire four times a turn, so even this idle of about ${whole(s.idleRpm)} rpm makes ${whole(s.idleRpm * pulses(s) / 60)} pulses a second. The brap rides on top of that, about five times a second.`],
+    ['pull', `Its rotors fire every ${360 / pulses(s)} degrees, exactly as often as the cylinders of a V8. At the same revs, both play the same note.`],
+    ['high', `At redline it fires ${whole(s.redlineRpm * pulses(s) / 60)} times a second. The A that orchestras tune to is 440.`],
+    ['any', `Each chamber holds ${chamberSize(s).toFixed(2)} litres, the same as in the street rotary. There are just twice as many.`],
+  ],
+})
 const shared = [
   ['open', 'A glasspack is a muffler with a straight, perforated tube wrapped in glass fibre. The fibre soaks up high notes and lets deep ones through. The mufflers here have packing too, which is how this project got its name: Glasspack.'],
   ['start', 'When you press start, the engine computer usually has to work out where the crank is. It watches for a gap in a toothed ring before it sends the first spark.'],
@@ -232,7 +259,7 @@ const shared = [
   ['high', 'Some rev limiters light the spark late before they skip it. The burn pushes the piston less and leaves more heat in the exhaust.'],
   ['lift', 'Lift off and the pulses can run backwards. With so little air trapped inside, a cylinder is below outside pressure when its exhaust valve opens, so gas rushes in first.'],
 ]
-export const facts = (id, spec) => [...(own[id]?.(spec) ?? []), ...shared]
+export const facts = (id, spec) => [...(own[id]?.(spec) ?? []), ...shared.filter((f) => !spec?.rotary || !/valve|piston|cylinder/.test(f[1]))]
 
 const row = (label, unit, get, show = (x) => whole(x)) => (cars) => ({ label, unit, values: cars.map((c) => Math.round(get(c) * 100) / 100), text: cars.map((c) => show(get(c))) })
 const size = row('Engine size', 'litres', (s) => s.litres, one)
@@ -252,7 +279,11 @@ const gap = row('Crank turn between firings', 'degrees', (s) => Math.min(...step
 const firing = (cars) => ({ ...gap(cars), text: cars.map((s) => [...new Set(steps(s))].join(' and ')) })
 const oneSide = row('Crank turn between pulses on one side', 'degrees', (s) => gaps(s, 0)[0])
 const each = row('Size of one cylinder', 'litres', (s) => s.litres / s.cylinders.length, (x) => x.toFixed(2))
+const rotors = row('Rotors', '', pulses)
+const between = row('Shaft turn between firings', 'degrees', (s) => 360 / pulses(s))
+const top = row('Pulses a second at redline', '', (s) => s.redlineRpm * pulses(s) / 60)
 const table = {
+  rotary: [size, redline, rotors, between, top, box],
   'inline-4': [size, redline, valves, both, header, box],
   v6: [size, redline, firing, both, sides, box],
   'flat-6': [size, redline, firing, valves, both, box],
@@ -265,6 +296,21 @@ const table = {
 }
 const S = specs
 const words = {
+  rotary: {
+    shared: [
+      'A rotor fires once in every turn of the shaft, so each one adds as many pulses as two cylinders.',
+      'None of them has valves. The rotors open and close the ports as they turn.',
+      `Every chamber of all three holds ${chamberSize(S['rotary-2']).toFixed(2)} litres.`,
+    ],
+    cars: {
+      'rotary-2': { tag: 'Street ports, packed mufflers', heard: 'The softest of the three, with the steadiest idle.',
+        why: `Its intake opens ${whole((S['rotary-2'].ivoDeg - 360) * 1.5)} degrees after the exhaust stroke has ended, so little burnt gas gets back in.` },
+      'rotary-2-race': { tag: 'Race ports', heard: 'A deep brap at idle, then a hard, rough buzz.',
+        why: 'A slot in each intake port opens early and lets exhaust in, which smothers the engine again and again at idle.' },
+      'rotary-4-race': { tag: 'Four rotors, highest revs', heard: 'The highest note of the three, with a quicker brap at idle.',
+        why: `Twice as many rotors fire twice as often, and it revs to ${whole(S['rotary-4-race'].redlineRpm)} rpm.` },
+    },
+  },
   'inline-4': {
     shared: [
       `All three fire every ${steps(S['inline-4'])[0]} degrees, in the order ${order(S['inline-4']).join('-')}.`,

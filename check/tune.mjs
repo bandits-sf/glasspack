@@ -72,6 +72,22 @@ const jobs = {
     await b.p.locator('#reset').click(); assert.ok(!(await b.p.locator('#reset').isVisible())); await b.p.waitForTimeout(400); assert.ok(!b.p.url().includes('litres'))
     assert.deepEqual([...errors, ...b.errors], [])
   },
+  // A rotary has a rotor count and a race port, and nothing about valves or cylinders. The drawing follows the count.
+  async rotary() {
+    const { p, errors, num, shot } = await open('desktop', '#engine=rotary-2'), rotors = (q, n) => q.getByRole('group', { name: 'Rotors' }).getByRole('button', { name: n, exact: true })
+    assert.equal(await rotors(p, '2').getAttribute('aria-pressed'), 'true'); assert.equal(await p.locator('#n-overlap, #n-boreStroke').count(), 0)
+    await p.locator('#power').click(); await until('idle', async () => (await num('#rpm')) > 500)
+    for (const [n, litres] of [['1', '0.65'], ['3', '1.95'], ['4', '2.6']]) {
+      await rotors(p, n).click(); assert.equal(await p.locator('#n-litres').inputValue(), litres); await p.waitForTimeout(1500)
+      assert.match(await p.locator('#view').getAttribute('aria-label'), new RegExp(`with ${n} rotor`)); assert.equal(await p.locator('#fail').textContent(), ''); assert.ok((await num('#rpm')) > 500, `${n} rotors died`); await shot(`rotors-${n}`)
+    }
+    await rotors(p, '3').click(); await p.locator('#n-bridge').fill('8'); await p.locator('#n-bridge').blur(); await until('the link', async () => /rotors=3/.test(p.url()) && /bridge=8/.test(p.url()), 3000)
+    await p.locator('[data-id=exact][role=tab]').click(); await p.locator('#find').fill('valve lift'); assert.equal(await p.locator('.exact:not([hidden])').count(), 0, 'valve lift on a rotary'); await p.locator('#find').fill('port diameter'); assert.equal(await p.locator('.exact:not([hidden])').count(), 2)
+    const b = await open('narrow', new URL(p.url()).hash); assert.equal(await rotors(b.p, '3').getAttribute('aria-pressed'), 'true'); assert.equal(await b.p.locator('#n-bridge').inputValue(), '8'); await b.shot('rotors')
+    // The second click takes the change back, and the pistons have their own controls again.
+    await p.locator('[data-id=engine][role=tab]').click(); await rotors(p, '2').click(); await until('no rotors in the link', async () => !/rotors/.test(p.url()), 3000); await p.locator('#pick button').first().click(); await p.waitForTimeout(500)
+    assert.equal(await p.locator('#n-bridge').count(), 0); assert.equal(await p.locator('#n-overlap').count(), 1); assert.deepEqual([...errors, ...b.errors], [])
+  },
   // Drives through the gears, with quick changes of slider and engine on the way.
   async quick() {
     const { p, errors, num } = await open('laptop')

@@ -2,7 +2,7 @@
 // node check/tuning.mjs [1/4], a quarter of the engines
 import assert from 'node:assert/strict'
 import { cars, check } from '../dist/glasspack.js'
-import { changed, controls, dimensions, fromLink, presetOf, presets, range, speedIn, start, toCar, toCode, toLink, value, withGears, withPreset, gearRange } from '../demo/tuning.js'
+import { changed, controls as every, dimensions, fits, fromLink, presetOf, presets, range, speedIn, start, toCar, toCode, toLink, value, withGears, withPreset, gearRange } from '../demo/tuning.js'
 import { describe, pack } from '../web/pack.js'
 const [part, of] = (process.argv[2] ?? '1/1').split('/').map(Number), mine = Object.keys(cars).filter((_, i) => i % of === part - 1)
 const plain = (base) => ({ base, name: '', set: {}, raw: {} })
@@ -13,7 +13,7 @@ const wrong = [], tell = async (what, design) => {
   if (!r.ok) wrong.push(`${what}: ${JSON.stringify(r)} ${toLink(design)}`)
 }
 for (const id of mine) {
-  const d = plain(id)
+  const d = plain(id), controls = every.filter((c) => fits(id, c)), last = (c) => (c.first ?? 0) + c.options.length - 1
   // Untouched, it is the stored engine with its stored loudness.
   assert.deepEqual(toCar(d), { base: id }); assert.deepEqual(fromLink(toLink(d)), d)
   // Moving a control to where it stands changes nothing that can be heard.
@@ -21,14 +21,19 @@ for (const id of mine) {
   for (const list of ['spec', 'data']) was[list].forEach((x, i) => { if (list === 'spec' || Math.abs(x) > 1e-9) assert.ok(Math.abs(now[list][i] - x) <= 1e-3 * Math.abs(x) + 1e-4, `${id} ${list} ${i}: ${x} became ${now[list][i]}`) })
   // Each control at both ends. Those of a charger do nothing by themselves, and check/boost.mjs has their ends.
   const together = (c) => ['backfire', 'gears'].includes(c.tab) || c.id === 'flywheel', alone = controls.filter((c) => !together(c) && !c.kinds), rest = controls.filter(together)
-  for (const c of alone) for (const v of c.options ? c.options.keys() : range(d, c.id)) await tell(`${id} ${c.id} ${v}`, { ...d, set: { [c.id]: v } })
+  for (const c of alone) for (const v of c.options ? c.options.map((_, i) => (c.first ?? 0) + i) : range(d, c.id)) await tell(`${id} ${c.id} ${v}`, { ...d, set: { [c.id]: v } })
+  // A race port gets the idle it needs. Without it the engine stalls, unless someone sets an idle.
+  if (cars[id].engine.rotary) {
+    const port = { ...d, set: { bridge: 8 } }, least = Math.max(cars[id].engine.idleRpm, 1400)
+    assert.ok(value(port, 'idleRpm') >= least && value(fromLink(toLink(port)), 'idleRpm') === value(port, 'idleRpm')); assert.equal(value({ ...port, set: { ...port.set, idleRpm: 1000 } }, 'idleRpm'), 1000)
+  }
   // Backfire, gears and flywheel do not change how the engine breathes, so they go to their ends together.
   for (const end of [0, 1]) await tell(`${id} backfire and car, end ${end}`, { ...d, set: Object.fromEntries(rest.map((c) => [c.id, range(d, c.id)[end]])) })
   for (const p of presets) await tell(`${id} ${p.name}`, { ...d, set: withPreset(d, p) })
   // Several at once, as people do.
   for (let n = 0; n < 6; n++) {
     const set = {}
-    for (const c of controls) if (chance() < 0.4) { const [low, high] = c.options ? [0, c.options.length - 1] : range(d, c.id), from = start(id)[c.id], to = low + chance() * (high - low); set[c.id] = c.options ? Math.round(to) : +(+(from + 0.7 * (to - from)).toFixed(3)).toPrecision(5) }
+    for (const c of controls) if (chance() < 0.4) { const [low, high] = c.options ? [c.first ?? 0, last(c)] : range(d, c.id), from = start(id)[c.id], to = low + chance() * (high - low); set[c.id] = c.options ? Math.round(to) : +(+(from + 0.7 * (to - from)).toFixed(3)).toPrecision(5) }
     const design = { ...d, name: 'Tést & "co" #' + n, set }, back = fromLink(toLink(design))
     assert.deepEqual(toCar(back), toCar(design)); assert.equal(back.name, design.name)
     await tell(`${id} mix ${n}`, design)
