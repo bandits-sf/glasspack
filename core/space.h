@@ -14,7 +14,7 @@ struct Space {
 
   private:
     static constexpr int History = 4096, Tank = 65536, Lines = 16, Images = 5;
-    enum { Tip0, Tip1, Front, Bay, Inlet, Sources }; // where sound leaves the car
+    enum { Tip0, Tip1, Front, Bay, Inlet, Valve, Sources }; // where sound leaves the car
 
     // Level. See the comment at control().
     static constexpr float Loudness = .135f, Quietest = .012f;
@@ -123,7 +123,8 @@ inline void Space::setup(float rate, float spread, Kind charger) {
     // Metres at which a source has its own level. Close to the pipes it is less, so that a full pull
     // is as loud with spread as without.
     const float reach = 2.5f * (1 - .62f * spread);
-    const float at[Sources][3] = {{-.55f, 0, .32f}, {.55f, 0, .32f}, {.25f, -3.7f, .7f}, {0, -3.1f, .55f}, {.45f, -3.4f, .6f}};
+    // The blowoff valve sits at the left front wheel, across from the inlet, so it does not come out of the whistle.
+    const float at[Sources][3] = {{-.55f, 0, .32f}, {.55f, 0, .32f}, {.25f, -3.7f, .7f}, {0, -3.1f, .55f}, {.45f, -3.4f, .6f}, {-.85f, -2.9f, .35f}};
     for (int s = 0; s < Sources; ++s)
         for (int e = 0; e < 2; ++e) {
             const float under[3] = {at[s][0], at[s][1], -at[s][2]};
@@ -290,7 +291,7 @@ inline float Space::gears() {
 
 inline void Space::frame(const Signals &raw, float *left, float *right) {
     const Signals in = {{safe(raw.exhaust[0], 100), safe(raw.exhaust[1], 100)}, safe(raw.intake, 100),
-                        safe(raw.block, 100), safe(raw.air, 100), safe(raw.boost, 100)};
+                        safe(raw.block, 100), safe(raw.air, 100), safe(raw.boost, 100), safe(raw.valve, 100)};
     started = true;
     inside = slide(inside, toInside, fadeStep);
     tunnel = slide(tunnel, toTunnel, fadeStep);
@@ -301,7 +302,7 @@ inline void Space::frame(const Signals &raw, float *left, float *right) {
     // Judge level mostly above 130 Hz, where both ears and small speakers work. A centrifugal charger goes on after the
     // throttle shuts. Unless it counts too, the hand on the level would turn it up while the exhaust is quiet.
     float power = 0;
-    const float part[4] = {in.exhaust[0], in.exhaust[1], .5f * (hears ? in.boost : in.intake), .5f * in.block};
+    const float part[4] = {in.exhaust[0], in.exhaust[1], .5f * (hears ? in.boost + in.valve : in.intake), .5f * in.block};
     for (int i = 0; i < 4; ++i) {
         float h = hearing[i].high(part[i]) + .3f * part[i];
         power += h * h;
@@ -315,6 +316,7 @@ inline void Space::frame(const Signals &raw, float *left, float *right) {
     history[Front][now] = safe(level * open[1] * in.intake, 14) + quiet;
     history[Bay][now] = safe(level * open[2] * in.block, 14) + quiet;
     history[Inlet][now] = safe(level * open[1] * in.boost, 14); // heard as part of the intake
+    history[Valve][now] = safe(level * open[1] * in.valve, 14);
 
     // Road noise and whine join after the level control, so they stay steady
     // while the engine moves.
@@ -333,10 +335,14 @@ inline void Space::frame(const Signals &raw, float *left, float *right) {
                 near += direct[s][e].gain * past(s, direct[s][e].delay);
                 off += ground[s][e].gain * past(s, ground[s][e].delay);
             }
-            off += ground[Inlet][e].gain * past(Inlet, ground[Inlet][e].delay);
+            float boost = 0;
+            for (int s = Inlet; s <= Valve; ++s) {
+                off += ground[s][e].gain * past(s, ground[s][e].delay);
+                boost += direct[s][e].gain * past(s, direct[s][e].delay);
+            }
             const Tap &i = direct[Front][e], &b = direct[Bay][e];
             front = shade[e].tick(.8f * i.gain * past(Front, i.delay) + .7f * b.gain * past(Bay, b.delay));
-            front += grille[e].tick(direct[Inlet][e].gain * past(Inlet, direct[Inlet][e].delay));
+            front += grille[e].tick(boost);
             float dry = haze[e].tick(near + .42f * bounce[e].tick(off) + front);
             dry += .6f * edge[e].high(dry); // microphone presence
             float early = 0;
@@ -357,7 +363,7 @@ inline void Space::frame(const Signals &raw, float *left, float *right) {
         float shell = panel[0].tick(back) + .14f * panel[1].tick(back);
         float ahead = .75f * ducting.tick(history[Front][now]) + .7f * firewall.tick(history[Bay][now]);
         // A charger is mostly for those outside. The driver hears more of a turbo than of a supercharger.
-        ahead += (belted ? .2f : .4f) * cowl.tick(history[Inlet][now]);
+        ahead += (belted ? .2f : .4f) * cowl.tick(history[Inlet][now] + history[Valve][now]);
         float dullAhead = trim.tick(ahead);
         sum = shell + dullAhead;
         sum += .9f * boom[0].tick(sum) + 1.0f * boom[1].tick(sum) + .5f * boom[2].tick(sum);

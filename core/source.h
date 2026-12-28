@@ -68,7 +68,7 @@ struct Source {
     Pipe<HotLine<1024>> second[2], mid[2], link[2], tail[2];
     Pipe<HotLine<512>> boxA[2], boxB[2];
     Pipe<FixedLine<512>> duct, snorkel;
-    Halver out[6];
+    Halver out[7];
     Charger blower;
     bool charged, turbine; // it has a charger of any kind, and one in the exhaust
     float flueT[2], flueGlide[2]; // temperature that the pipes have now, and its change per step
@@ -292,6 +292,7 @@ struct Source {
         s.block = gain[2] * out[3].get(now - 1, tap);
         s.air = gain[3] * out[4].get(now - 1, tap);
         s.boost = charged ? out[5].get(now - 1, tap) : 0;
+        s.valve = charged ? out[6].get(now - 1, tap) : 0;
         const float all[] = {s.exhaust[0], s.exhaust[1], s.intake, s.block, s.air};
         for (int i = 0; i < 5; i++)
             if (absolute(all[i]) > probe[16 + i]) probe[16 + i] = absolute(all[i]);
@@ -767,8 +768,13 @@ struct Source {
         }
         mouth += (snorkel.a - mouth) * clamp(347 / (f[snorkelMm] * .0005f) * dt, 0, .9f);
         snorkel.back.put(now, charged ? -.8f * mouth : -mouth);
-        if (charged) out[5].put(now, 65 * (snorkel.a - mouth) / (snorkel.flow * blower.scale) + blower.vented());
-        else out[2].put(now, snorkel.a - mouth);
+        if (charged) {
+            // The valve of a Roots charger leads back to the inlet, so it is heard from there.
+            const float vented = blower.vented();
+            const bool apart = blower.kind != Roots;
+            out[5].put(now, 65 * (snorkel.a - mouth) / (snorkel.flow * blower.scale) + (apart ? 0 : vented));
+            out[6].put(now, apart ? vented : 0);
+        } else out[2].put(now, snorkel.a - mouth);
     }
 
     // Runs the engine warm at full throttle once to find its peak torque and the size of each signal.

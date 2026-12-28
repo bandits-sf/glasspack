@@ -69,6 +69,6 @@ struct Ring { // resonance, unity at its centre
 };
 // What the engine hands to the listener. Each has RMS near 1 at full load and 70% of redline.
 struct Signals {
-    float exhaust[2], intake, block, air, boost;
+    float exhaust[2], intake, block, air, boost, valve; // valve: the blowoff valve, apart from the rest of the boost
 };
 } // namespace
