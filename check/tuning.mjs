@@ -24,7 +24,7 @@ for (const id of mine) {
   for (const c of alone) for (const v of c.options ? c.options.map((_, i) => (c.first ?? 0) + i) : range(d, c.id)) await tell(`${id} ${c.id} ${v}`, { ...d, set: { [c.id]: v } })
   // A race port gets the idle it needs. Without it the engine stalls, unless someone sets an idle.
   if (cars[id].engine.rotary) {
-    const port = { ...d, set: { bridge: 8 } }, least = Math.max(cars[id].engine.idleRpm, 1400)
+    const port = { ...d, set: { bridge: 8 } }, least = Math.max(cars[id].engine.idleRpm, 1200)
     assert.ok(value(port, 'idleRpm') >= least && value(fromLink(toLink(port)), 'idleRpm') === value(port, 'idleRpm')); assert.equal(value({ ...port, set: { ...port.set, idleRpm: 1000 } }, 'idleRpm'), 1000)
   }
   // Backfire, gears and flywheel do not change how the engine breathes, so they go to their ends together.

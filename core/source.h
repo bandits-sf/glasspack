@@ -11,6 +11,7 @@ constexpr int Turn = 2048;                     // table steps in 720 degrees
 constexpr float Hiss = .12f;                   // plate hiss through the plenum wall, against the block at full load
 constexpr float RotorHiss = .035f;             // the same for a rotary, which has no ticking valves to cover it
 constexpr float Pocket = 8e-4f;                // kg of exhaust near the ports of a rotary, which may come back
+constexpr float SlotOpens = 300;               // deg, of the slot of a race port
 constexpr float SmotherLimit = .43f;           // share of burnt gas from which a rotary misses at idle
 
 // Gas that moves together. fuel is the heat its mixture could still give.
@@ -92,7 +93,7 @@ struct Source {
     float gasT[2], wallT[2], tipT[2], portT[2], thin[2], outMass[2], outHeat[2];
     struct Blast { float age, wait, burn, peak, fine, soft, low, high; } blast[8]; // seconds, peak against a full pull. Free at peak 0.
     Ring body, hum;
-    float breath, freshNear, fuelNear; // of a rotary: burnt share of the last charges, what a kg of the gas near the ports holds
+    float breath, freshNear[2], fuelNear[2]; // of a rotary: burnt share of the last charges, what a kg of the gas near the ports holds
     float hush; // how far a bang covers the engine, 0..1
     float calm; // s until the next may go off
     float armed; // s that mixture in the pipe may still go off outside, see begin()
@@ -195,7 +196,7 @@ struct Source {
                     exhaustArea[k][i] = ex * sweep(deg, timing[k][0], timing[k][1], timing[k][1] - timing[k][0] - 720 / Faces, f[evMm]);
                     // A race port has a slot at the rim that opens in the middle of the exhaust stroke, 90 degrees of the shaft
                     // before its end. There a tip hands it from one chamber straight to the next.
-                    const float cross = timing[k][3] - timing[k][2] - 720 / Faces, slot = f[bridge] * sweep(deg, 300, 555, 15, f[ivMm]);
+                    const float cross = timing[k][3] - timing[k][2] - 720 / Faces, slot = f[bridge] * sweep(deg, SlotOpens, 555, 15, f[ivMm]);
                     intakeArea[k][i] = in * (slot + (1 - f[bridge]) * sweep(deg, timing[k][2], timing[k][3], cross > 35 ? cross : 35, f[ivMm]));
                 }
                 continue;
@@ -532,7 +533,8 @@ struct Source {
         float swing = volumes[i + 1] - volumes[i], volume = swept * (volumes[i] + x * swing);
         float shut = exhausts[i] + x * (exhausts[i + 1] - exhausts[i]);
         float open = intakes[i] + x * (intakes[i + 1] - intakes[i]);
-        if (before < when[2] && at >= when[2]) choose(c);
+        const float asks = rotor && f[bridge] > 0 && when[2] > SlotOpens ? SlotOpens : when[2]; // where its intake begins
+        if (before < asks && at >= asks) choose(c);
         if (before < when[3] && at >= when[3]) {
             prepare(c);
             c.tap += f[valveHit] * speed * .00055f;
@@ -627,8 +629,8 @@ struct Source {
                 if (gone.fuel > .3f * mixtureHeat * gone.mass) rich[b] += gone.fuel;
                 if (rotor && gone.mass > 0) {
                     const float mix = clamp(gone.mass / Pocket, 0, 1);
-                    freshNear += (gone.fresh / gone.mass - freshNear) * mix;
-                    fuelNear += (gone.fuel / gone.mass - fuelNear) * mix;
+                    freshNear[b] += (gone.fresh / gone.mass - freshNear[b]) * mix;
+                    fuelNear[b] += (gone.fuel / gone.mass - fuelNear[b]) * mix;
                 }
                 outMass[b] += dm, outHeat[b] += dm * t;
                 part[2] += dm * enthalpy(t);
@@ -636,8 +638,12 @@ struct Source {
                 c.gas.mass -= dm;
                 part[2] += dm * enthalpy(pipeT);
                 // Much of the exhaust of a rotor comes back. After a burn it smothers the next ones. After a miss it is mixture
-                // that has not burnt, which lets them light.
-                if (rotor) c.gas.fresh -= dm * freshNear, c.gas.fuel -= dm * fuelNear;
+                // that has not burnt, which lets them light. That fuel is no longer in the pipe.
+                if (rotor) {
+                    const float fuel = -dm * fuelNear[b], left = rich[b] - fuel;
+                    c.gas.fresh -= dm * freshNear[b], c.gas.fuel += fuel;
+                    rich[b] = left > trace ? left : trace;
+                }
             }
             // A jet that runs back breaks up inside the cylinder, so little of its noise reaches the pipe.
             float grit = f[valveNoise] * (q > 0 ? 1 : 1 - .85f * above);

@@ -18,7 +18,7 @@ export const controls = [
   { id: 'litres', tab: 'engine', name: 'Size', unit: 'L', low: 0.8, high: 9, step: 0.05, note: 'Ports and pipes grow with it.' },
   { id: 'redlineRpm', tab: 'engine', name: 'Redline', unit: 'rpm', low: 3000, high: 12000, step: 100 },
   { id: 'idleRpm', tab: 'engine', name: 'Idle', unit: 'rpm', low: 500, high: 1800, step: 25 },
-  { id: 'bridge', tab: 'engine', rotary: true, name: 'Race port', unit: '%', low: 0, high: 8, step: 1, ends: ['Smooth idle', 'Brap'], note: 'Idle rises with it.' },
+  { id: 'bridge', tab: 'engine', rotary: true, name: 'Race port', unit: '%', low: 0, high: 8, step: 1, ends: ['Smooth idle', 'Brap'], note: 'With one, the idle is at least 1200 rpm.' },
   { id: 'overlap', tab: 'engine', rotary: false, name: 'Cam overlap', unit: '°', low: 0, high: 100, step: 1, ends: ['Smooth idle', 'Lumpy idle'] },
   { id: 'compression', tab: 'engine', name: 'Compression', unit: ': 1', low: 7, high: 15, step: 0.1 },
   { id: 'boreStroke', tab: 'engine', rotary: false, name: 'Bore over stroke', unit: '', low: 0.7, high: 1.6, step: 0.01, ends: ['Long stroke', 'Short stroke'] },
@@ -97,11 +97,8 @@ const grown = { tailMm: ['tailMm', Math.sqrt], flywheel: ['crankInertia', (k) =>
 export function natural(design, id) {
   const v = start(design.base)[id]
   if (id === 'litres') return tidy(v * many(design))
-  // A race port stalls the engine at the idle of a street one.
-  if (id === 'idleRpm' && isRotary(design.base)) {
-    const more = value(design, 'bridge') - start(design.base).bridge
-    return more > 0 ? Math.max(v, Math.min(1700, v + 300 + 60 * more)) : v
-  }
+  // With a race port, a single rotor would stall at the idle of a street engine.
+  if (id === 'idleRpm' && isRotary(design.base) && value(design, 'bridge') > 0) return Math.max(v, 1200)
   if (!grown[id] || (!('litres' in design.set) && many(design) === 1)) return v
   const [name, by] = grown[id]
   return tidy(clamp(v * by(value(design, 'litres') / start(design.base).litres), limits[name].low, limits[name].high))

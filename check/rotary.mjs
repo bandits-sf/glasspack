@@ -8,7 +8,7 @@ import { cars, check } from '../dist/glasspack.js'
 import { describe, pack } from '../web/pack.js'
 import { Player } from '../web/player.js'
 const module = new WebAssembly.Module(readFileSync(new URL('../core/engine.wasm', import.meta.url))), RATE = 48000, base = 'rotary-2'
-const make = (car) => { const plan = pack(describe(car), RATE); plan.levels ??= new Player(module, RATE).measure(plan); return new Player(module, RATE, plan, 1) }
+const make = (car, seed = 1) => { const plan = pack(describe(car), RATE); plan.levels ??= new Player(module, RATE).measure(plan); return new Player(module, RATE, plan, seed) }
 const run = (p, seconds, see) => { for (let t = 0; t < seconds; t += 128 / RATE) see(p.render(128)) }
 
 // Strength of the tone at hz, dB.
@@ -44,4 +44,12 @@ for (const id of ['rotary-2-race', 'rotary-4-race']) { const race = brap(id); as
 const rotors = (n) => ({ base, litres: 0.65 * n, cylinders: Array.from({ length: n }, (_, i) => ({ ...cars[base].cylinders[i % 2], angle: (360 / n) * i })) })
 for (const n of [1, 3, 4]) { const r = await check(rotors(n)); assert.ok(r.ok, `${n} rotors: ${JSON.stringify(r)}`) }
 await assert.rejects(check(rotors(5)), /5 rotors. An engine has 1 to 4/)
+
+// They also start and idle with no gas at all, which check() does not try. More rotors on the throttle of two get too little
+// air if the car does not allow for it. Then they hang on the starter motor, stall and start again.
+for (const [n, from] of [[3, base], [4, base], [3, 'rotary-2-race'], [4, 'rotary-2-race']]) for (const seed of [1, 2, 3]) {
+  const p = make({ ...rotors(n), base: from }, seed), idle = cars[from].engine.idleRpm; let least = 1e9
+  p.command('start'); run(p, 5, () => {}); assert.equal(p.state().running, 'running', `${n} rotors of ${from} do not start`)
+  run(p, 5, () => { least = Math.min(least, p.state().rpm) }); assert.ok(least > 0.5 * idle, `${n} rotors of ${from} idle as low as ${least.toFixed(0)} rpm`)
+}
 console.log('The rotary runs evenly')

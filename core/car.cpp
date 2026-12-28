@@ -29,6 +29,7 @@ constexpr int LongestStart = 188;     // steps: LeadDegrees at 48 kHz for the sl
 constexpr double ColdSeconds = 1.2, ColdFuel = .6; // the first charges burn only in part, for this long
 constexpr double Overrun = .3;        // s off the pedal before the fuel stops
 constexpr double IdleAir = .001;      // first guess, as a share of the throttle's area
+constexpr double IdleNeed = .0063;    // mm2 per litre and rpm of idle that it takes at least, with the leak past the plate
 constexpr double AirNow = .002, AirPerSecond = .0015, AirTrend = .0015; // per unit of speed error, and of its trend
 constexpr double AirHeld = 2.5;       // times idle air, for a moment after coasting has emptied the manifold
 constexpr double PlateTurn = 1.396;   // rad from shut to open, 80 degrees
@@ -523,7 +524,11 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     c->weight = (plain * c->per(1)) / Rpm / c->f[pull] / .83;
     c->asked.mask = ENGINE_ALL, c->asked.automatic = c->firing = true, c->used = Step;
     c->clutch = c->lid = c->spark = c->feed = 1, c->hunt = FirstOpening, c->slot = -1;
-    c->rest = c->valve = c->plate = IdleAir;
+    // An engine that is large for its throttle would get too little to run at all, and so never learn how much it needs.
+    // Race ports take in exhaust at idle, and need more air to run in spite of it.
+    const double bore = .76 * s[throttleMm] * s[throttleMm]; // mm2 at full opening, as in core/source.h
+    const double need = IdleNeed * (rotor ? 1 + 9 * smaller(s[bridge], .1) : 1) * c->litres * c->idle;
+    c->rest = c->valve = c->plate = clamp((need - s[bypassMm2]) / bore, IdleAir, .02);
     // Engines do not share one sequence of chance. The numbers make seed 2749 that of the original.
     c->chance.seed = 1 + (seed - 2749) * 2654435761u;
     c->startChance.seed = c->chance.seed + unsigned(c->redline) + 7 * c->cylinders;

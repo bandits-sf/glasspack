@@ -10,7 +10,7 @@ A glasspack is a muffler with a perforated tube wrapped in glass fibre. The muff
 
 ## Use it on the web
 
-Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 66 KB when compressed.
+Copy [`dist/glasspack.js`](dist/glasspack.js) into your project. It is about 65 KB when compressed.
 
 ```js
 import { createEngine } from './glasspack.js'
@@ -92,7 +92,7 @@ const [rotor] = cars['rotary-2'].cylinders // import { cars, createEngine } from
 const engine = await createEngine(audio, { base: 'rotary-2', litres: 1.95, cylinders: [0, 120, 240].map((angle, i) => ({ ...rotor, angle, side: i % 2 })) })
 ```
 
-`bridge` cuts a race port, as a share of the intake. From about 0.05 the idle goes brap. It has to be faster then, about 1500 rpm, or the engine stalls. Valve and burn angles are two thirds of the turn of the shaft, and lift, rod and valve noise do nothing.
+`bridge` cuts a race port, as a share of the intake. From about 0.05 the idle goes brap. It should be faster then, 1200 rpm or more, or the engine may stall. Valve and burn angles are two thirds of the turn of the shaft, and lift, rod and valve noise do nothing.
 
 The Tune panel on the [demo page](https://glasspack.vercel.app) sets all of this by ear, and copies the result as code or as a link.
 

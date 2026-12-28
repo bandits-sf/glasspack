@@ -244,7 +244,7 @@ Object.assign(own, {
     ['any', 'Pistons stop and turn back twice in every turn of the crank. Nothing in a rotary does that, so counterweights can cancel nearly all of its shake.'],
   ],
   'rotary-4-race': (s) => [
-    ['idle', `Four rotors fire four times a turn, so even this idle of about ${whole(s.idleRpm)} rpm makes ${whole(s.idleRpm * pulses(s) / 60)} pulses a second. The brap rides on top of that, about five times a second.`],
+    ['idle', `Four rotors fire four times a turn, so even this idle of about ${whole(s.idleRpm)} rpm makes ${whole(s.idleRpm * pulses(s) / 60)} pulses a second. The brap rides on top of that, about four times a second.`],
     ['pull', `Its rotors fire every ${360 / pulses(s)} degrees, exactly as often as the cylinders of a V8. At the same revs, both play the same note.`],
     ['high', `At redline it fires ${whole(s.redlineRpm * pulses(s) / 60)} times a second. The A that orchestras tune to is 440.`],
     ['any', `Each chamber holds ${chamberSize(s).toFixed(2)} litres, the same as in the street rotary. There are just twice as many.`],
