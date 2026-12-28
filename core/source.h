@@ -9,6 +9,9 @@ constexpr float outside = 300, manifold = 312; // K
 constexpr float mixtureHeat = 2.7e6f;          // J per kg of stoichiometric petrol mixture that burns
 constexpr int Turn = 2048;                     // table steps in 720 degrees
 constexpr float Hiss = .12f;                   // plate hiss through the plenum wall, against the block at full load
+constexpr float RotorHiss = .035f;             // the same for a rotary, which has no ticking valves to cover it
+constexpr float Pocket = 8e-4f;                // kg of exhaust near the ports of a rotary, which may come back
+constexpr float SmotherLimit = .43f;           // share of burnt gas from which a rotary misses at idle
 
 // Gas that moves together. fuel is the heat its mixture could still give.
 struct Parcel {
@@ -19,6 +22,8 @@ struct Parcel {
         mass -= mass * share, fresh -= fresh * share, fuel -= fuel * share, heat -= heat * share;
     }
 };
+// Also a chamber of a rotor. A rotor carries three of them past one exhaust and one intake port. So its three share one
+// header and one runner, with all that goes on in there. The first of them has these, and the others leave theirs unused.
 struct Cylinder {
     Parcel gas, runnerGas; // runnerGas: what was pushed back into the intake port
     float p, volume, at, residual, high, peak; // high: peak pressure so far, bar
@@ -26,6 +31,7 @@ struct Cylinder {
     float gamma, lose;                                // refreshed every 16 steps
     float slow, tap;                                  // block drive
     float ease, easeIn, last, lastIn;                 // kg/s per Pa into collector and plenum, last flows
+    float out, in;                                    // what it adds to the waves into header and runner, for a rotor
     float late, kept;                                 // degrees of spark delay, mass when the exhaust opens
     float eddy, flap;                                 // unrest of a jet that runs back through the exhaust valve
     float feed;                                       // share of fuel this cycle's intake gets
@@ -61,7 +67,9 @@ struct Source {
     float pipeArea[7]; // header, secondary, mid, chamber A, chamber B, tail, cross pipe
     float keep[6], drag[5], runnerFlow, headerDrag, runnerDrag, exitDrag, crossDrag, turnDrag, felting[2], sharp;
     float gain[4];
-    int count;
+    int count, chambers; // cylinders or rotors, and what burns in them
+    bool rotor;
+    float pace; // degrees of a cycle of 720 per degree of the crank
 
     // Moves with the engine.
     Cylinder cyl[MaxCylinders];
@@ -84,6 +92,7 @@ struct Source {
     float gasT[2], wallT[2], tipT[2], portT[2], thin[2], outMass[2], outHeat[2];
     struct Blast { float age, wait, burn, peak, fine, soft, low, high; } blast[8]; // seconds, peak against a full pull. Free at peak 0.
     Ring body, hum;
+    float breath, freshNear, fuelNear; // of a rotary: burnt share of the last charges, what a kg of the gas near the ports holds
     float hush; // how far a bang covers the engine, 0..1
     float calm; // s until the next may go off
     float armed; // s that mixture in the pipe may still go off outside, see begin()
@@ -103,15 +112,26 @@ struct Source {
             f[i] = spec[2 + i];
         for (int i = 0; i < count * RowCount; i++)
             row[i / RowCount][i % RowCount] = spec[2 + FieldCount + i];
+        // A chamber of a rotor goes through its four strokes in three turns of the shaft, not two. So it is a cylinder that
+        // runs at two thirds of the speed. All angles in here are those of a cycle of 720 degrees.
+        rotor = f[rotary] >= .5f, chambers = rotor ? Faces * count : count, pace = rotor ? 2 / 3.f : 1;
         swept = f[litres] * .001f / count;
         boreM = expo(loge(swept * 4 / pi * f[boreStroke]) / 3);
         piston = boreM / f[boreStroke] / 30; // mean piston speed per rpm
         headArea = pi * boreM * boreM * .6f;
+        if (rotor) {
+            // A rotor of radius r sweeps 3 sqrt(3) x eccentricity x r x width. The usual shape is 7 times as large as it is
+            // eccentric and 1.31 times as large as it is wide. Its chamber is long and flat, so it loses much heat, and the gas
+            // is dragged along with the tips.
+            const float r = expo(loge(swept * 7 * 1.31f / 5.196f) / 3), width = r / 1.31f;
+            headArea = 2 * 1.732f * r * width, boreM = 2 * width, piston = 2 * pi * r / 180;
+            f[valveHit] = 0; // there are none
+        }
         tables();
         pipeArea[0] = bore(f[headerMm]), pipeArea[1] = bore(f[secondaryMm]), pipeArea[2] = bore(f[midMm]);
         pipeArea[3] = pipeArea[2] * f[boxARatio], pipeArea[4] = pipeArea[2] * f[boxBRatio], pipeArea[5] = bore(f[tailMm]);
         pipeArea[6] = bore(f[crossMm]);
-        overValve = 1 / (f[evCount] * .68f * pi * f[evMm] * f[evMm] * 1e-6f); // opening to lift over diameter
+        overValve = rotor ? 0 : 1 / (f[evCount] * .68f * pi * f[evMm] * f[evMm] * 1e-6f); // opening to lift over diameter
         plateArea = .8f * bore(f[throttleMm]);
         // Gas cools along the pipe by a fixed share per diameter of length.
         float far = 0;
@@ -167,11 +187,29 @@ struct Source {
             float deg = i * 720.f / Turn, a = (deg >= 360 ? deg - 360 : deg) * pi / 180 - pi;
             float c = -sine(pi / 2 - absolute(a)), s = sine(a) * crank;
             volumes[i] = dead + crank + rod - (crank * c + root(rod * rod - s * s));
+            if (rotor) {
+                // The volume follows a plain cosine. The tip that opens the exhaust port for one chamber shuts it for the one
+                // before, 240 degrees ahead, so the time that both are open is the time it takes to cross the port.
+                volumes[i] = dead + .5f - crank * c;
+                for (int k = 0; k < 2; k++) {
+                    exhaustArea[k][i] = ex * sweep(deg, timing[k][0], timing[k][1], timing[k][1] - timing[k][0] - 720 / Faces, f[evMm]);
+                    // A race port has a slot at the rim that opens in the middle of the exhaust stroke, 90 degrees of the shaft
+                    // before its end. There a tip hands it from one chamber straight to the next.
+                    const float cross = timing[k][3] - timing[k][2] - 720 / Faces, slot = f[bridge] * sweep(deg, 300, 555, 15, f[ivMm]);
+                    intakeArea[k][i] = in * (slot + (1 - f[bridge]) * sweep(deg, timing[k][2], timing[k][3], cross > 35 ? cross : 35, f[ivMm]));
+                }
+                continue;
+            }
             for (int k = 0; k < 2; k++) {
                 exhaustArea[k][i] = ex * lift(deg, timing[k][0], timing[k][1], f[evMm], f[k ? evLift2Mm : evLiftMm]);
                 intakeArea[k][i] = in * lift(deg, timing[k][2], timing[k][3], f[ivMm], f[k ? ivLift2Mm : ivLiftMm]);
             }
         }
+    }
+    // Port in the housing, uncovered by the edge of a rotor within some degrees and covered again by the next edge.
+    static float sweep(float deg, float from, float to, float within, float mm) {
+        const float x = clamp((deg - from < to - deg ? deg - from : to - deg) / clamp(within, 15, 60), 0, 1);
+        return bore(mm) * x * root(x) * (2.5f - 1.5f * x);
     }
     static float lift(float deg, float from, float to, float mm, float most) {
         float x = 2 * (deg - from) / (to - from) - 1;
@@ -182,16 +220,18 @@ struct Source {
     // An engine at rest, filled with air, in lukewarm pipes.
     void rest() {
         for (int i = 0; i < 2; i++) gasT[i] = 850, wallT[i] = 700;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < chambers; i++) {
             auto &c = cyl[i];
-            c.bank = int(row[i][side]);
-            c.at = 720 - row[i][angle];
+            c.bank = int(row[i % count][side]);
+            c.at = 720 - row[i % count][angle] * pace - i / count * (720 / Faces);
             if (c.at >= 720) c.at -= 720;
+            if (c.at < 0) c.at += 720;
             c.volume = swept * read(volumes, c.at);
             c.p = P0;
             c.gas.mass = P0 * c.volume / (R * outside);
             c.gamma = 1.32f;
             c.length = 60, c.spark = 700, c.feed = 1;
+            if (i >= count) continue;
             c.runner.tune(row[i][runnerM], sound(manifold), bore(f[runnerMm]), rate);
             c.runner.wear(2 * f[wallLoss] * row[i][runnerM] * .3f, .06f);
             c.header.wear(clamp(f[wallLoss] * row[i][headerM], 0, .9f), .06f);
@@ -269,7 +309,7 @@ struct Source {
             const float step = n / (rate * .5f);
             gasT[b] += (wallT[b] - gasT[b]) * step / .15f;
             if (outMass[b] > 1e-9f) {
-                float t = outHeat[b] / outMass[b], full = swept * count;
+                float t = outHeat[b] / outMass[b], full = swept * chambers;
                 float k = clamp(outMass[b] / full, 0, 1);
                 gasT[b] += (t - gasT[b]) * k * .5f;
                 wallT[b] += (gasT[b] - wallT[b]) * root(k / step * .02f) * step * .28f;
@@ -299,7 +339,7 @@ struct Source {
     }
     void end() {
         float mean = f[frictionBar] + f[frictionSpeed] * piston * speed;
-        torque = sum / frames - mean * 1e5f * swept * count / (4 * pi) * clamp(speed / 60, 0, 1);
+        torque = sum / frames - mean * 1e5f * swept * chambers / (4 * pi) * clamp(speed / 60, 0, 1) * pace;
         for (int i = 0; i < 6; i++) tally[i] += part[i], part[i] = 0;
         probe[0] = cyl[0].p, probe[1] = P0 + plenum, probe[2] = cyl[0].peak;
         for (int i = 0; i < 6; i++) probe[3 + i] = float(tally[i]);
@@ -310,8 +350,8 @@ struct Source {
     }
     float secondCams() const {
         int n = 0;
-        for (int i = 0; i < count; i++) n += cyl[i].cam;
-        return float(n) / count;
+        for (int i = 0; i < chambers; i++) n += cyl[i].cam;
+        return float(n) / chambers;
     }
     float takeBurst() {
         float x = loudest;
@@ -329,7 +369,7 @@ struct Source {
         if (cutShare <= 0) return;
         // Cylinders that have been dropped less than the rest go first, with a little chance in it.
         owedCut += cutShare;
-        float lag = clamp(float(dropped) / count - c.drops, -2, 2);
+        float lag = clamp(float(dropped) / chambers - c.drops, -2, 2);
         if (cutShare < 1 && owedCut + .3f * lag + .25f * noise() < .5f) return;
         owedCut -= 1;
         c.skip = true, c.feed = cutFuel;
@@ -359,6 +399,14 @@ struct Source {
         if (c.spark >= 720) c.spark -= 720; // past the top the angle has started again
         // Fresh and burnt gas are never fully mixed, so the spark meets more or less of it than the average.
         float plug = burnt + .5f * bell() * burnt * (1 - burnt);
+        // Overlapping ports push exhaust into the manifold of a rotary, so all its chambers breathe much the same mixture, and
+        // its two plugs light all of a charge or nothing. What is breathed in now gets to the exhaust two turns later. So with
+        // race ports the engine overshoots at idle: it fires for some turns, smothers itself, misses until it has cleared, and
+        // fires again, about once in six turns. That is the brap. Faster, the charge is stirred more and stands more burnt gas.
+        if (rotor) {
+            breath += (burnt - breath) / (1 + .1f * chambers);
+            plug = .5f + 10 * (.35f * burnt + .65f * breath + .1f * bell() * burnt * (1 - burnt) - SmotherLimit - .4f * above);
+        }
         // Too much burnt gas or too slow a flame: part of the charge is missed, then all of it.
         float weak = clamp((plug - .5f) * 3, 0, 1) + clamp((c.length - 120) * .012f, 0, 1);
         c.energy = c.gas.fuel * clamp((.97f - weak) * (1 + rough * c.scatter), 0, .99f);
@@ -430,7 +478,7 @@ struct Source {
         if (size > loudest) loudest = size;
     }
     void advance() {
-        const float turn = speed * 6 * dt;
+        const float turn = speed * 6 * dt * pace;
         speed += slope;
         plate += (plateGoal - plate) * .002f;
         now++;
@@ -440,7 +488,8 @@ struct Source {
         }
         float push[2] = {0, 0}, admit[2] = {1 / second[0].flow, 1 / second[1].flow};
         float suck = 0, ports = 0, force[3] = {0, 0, 0}, moment = 0;
-        for (int i = 0; i < count; i++) cylinder(cyl[i], i, turn, push, admit, suck, ports, force, moment);
+        for (int i = 0; i < chambers; i++) cylinder(cyl[i], i, turn, push, admit, suck, ports, force, moment);
+        moment *= pace;
         sum += moment;
         phase += turn;
         if (phase >= 720) phase -= 720;
@@ -457,9 +506,20 @@ struct Source {
         out[3].put(now, ring + (wall - wallLow) / gain[2]);
     }
 
+    // What the other two chambers of a rotor add to the wave in a port that they share. Each has to feel the gas of the
+    // others: when one opens, its pressure drives burnt gas back into the one that is about to shut.
+    float beside(int index, float Cylinder::*wave) const {
+        float sum = 0;
+        if (rotor)
+            for (int i = index % count; i < chambers; i += count)
+                if (i != index) sum += cyl[i].*wave;
+        return sum;
+    }
     void cylinder(Cylinder &c, int index, float turn, float *push, float *admit, float &suck, float &ports,
                   float *force, float &moment) {
         const int b = c.bank;
+        Cylinder &own = cyl[rotor ? index % count : index]; // has the pipes
+        const bool first = index < count, final = index >= chambers - count; // of those that share them
         const float before = c.at;
         float at = before + turn;
         // Table row for this angle, shared by volume and both valves.
@@ -534,15 +594,17 @@ struct Source {
         c.gas.mass *= 1 - leak;
 
         // Exhaust valve and header.
-        auto &h = c.header;
-        h.read(now, sharp);
-        float q = 0, z = h.flow;
+        auto &h = own.header;
+        if (first) h.read(now, sharp);
+        const float met = 2 * h.b + beside(index, &Cylinder::out);
+        float q = 0, z = h.flow, wave = h.b;
+        c.out = 0;
         // The gas in the pipe is pushed by the volume that comes in. A given mass of hot gas pushes harder
         // than cold air from a cylinder that did not fire.
-        if (shut > 0 && c.p > P0 + 2 * h.b) z *= clamp(t / portT[b], .3f, 3);
+        if (shut > 0 && c.p > P0 + met) z *= clamp(t / portT[b], .3f, 3);
         const float fill = c.gamma * R * dt * over;
         if (shut > 0) {
-            float pipe = P0 + 2 * h.b, pipeT = gasT[b];
+            float pipe = P0 + met, pipeT = gasT[b];
             if (pipe < .25f * P0) pipe = .25f * P0;
             float way = shut;
             if (pipe > c.p) {
@@ -563,56 +625,75 @@ struct Source {
                 c.gas.give(gone, dm);
                 // The few percent that every burn leaves are too thin to light. A missed charge is not.
                 if (gone.fuel > .3f * mixtureHeat * gone.mass) rich[b] += gone.fuel;
+                if (rotor && gone.mass > 0) {
+                    const float mix = clamp(gone.mass / Pocket, 0, 1);
+                    freshNear += (gone.fresh / gone.mass - freshNear) * mix;
+                    fuelNear += (gone.fuel / gone.mass - fuelNear) * mix;
+                }
                 outMass[b] += dm, outHeat[b] += dm * t;
                 part[2] += dm * enthalpy(t);
             } else {
                 c.gas.mass -= dm;
                 part[2] += dm * enthalpy(pipeT);
+                // Much of the exhaust of a rotor comes back. After a burn it smothers the next ones. After a miss it is mixture
+                // that has not burnt, which lets them light.
+                if (rotor) c.gas.fresh -= dm * freshNear, c.gas.fuel -= dm * fuelNear;
             }
             // A jet that runs back breaks up inside the cylinder, so little of its noise reaches the pipe.
             float grit = f[valveNoise] * (q > 0 ? 1 : 1 - .85f * above);
-            h.forth.put(now, pipe - P0 - h.b + z * q + grit * sharpNoise * drop * clamp(3 * shut / pipeArea[0], 0, 1));
-        } else
-            h.forth.put(now, h.b);
-        // One velocity head is lost in the bends and where the header meets the collector.
-        c.ease = 1 / (h.flow + headerDrag * absolute(c.last));
-        push[b] += 2 * h.a * c.ease;
-        admit[b] += c.ease;
+            const float still = pipe - P0 - h.b;
+            wave = still + z * q + grit * sharpNoise * drop * clamp(3 * shut / pipeArea[0], 0, 1);
+            c.out = wave - still;
+        }
+        if (final) {
+            h.forth.put(now, rotor ? h.b + c.out + beside(index, &Cylinder::out) : wave);
+            // One velocity head is lost in the bends and where the header meets the collector.
+            own.ease = 1 / (h.flow + headerDrag * absolute(own.last));
+            push[b] += 2 * h.a * own.ease;
+            admit[b] += own.ease;
+        }
 
         // Intake valve and runner.
-        auto &r = c.runner;
-        r.read(now);
+        auto &r = own.runner;
+        auto &back = own.runnerGas;
+        if (first) r.read(now);
         float into = 0, bounce = r.b;
+        c.in = 0;
         if (open > 0) {
             t = c.p * volume / (c.gas.mass * R);
-            bool returning = c.runnerGas.mass > 1e-8f;
-            float fromT = returning ? c.runnerGas.heat / c.runnerGas.mass : manifold + 8;
+            bool returning = back.mass > 1e-8f;
+            float fromT = returning ? back.heat / back.mass : manifold + 8;
             // Pressure waves are linear here. Behind a shut plate at high speed they would swing below
             // vacuum and drain the cylinder to nothing. Real gas thins out and stops flowing first.
-            float least = .4f * (P0 + plenum), port = P0 + 2 * r.b;
+            float least = .4f * (P0 + plenum), port = P0 + (2 * r.b + beside(index, &Cylinder::in));
             if (port < least) port = least;
             bounce = port - P0 - r.b;
             into = -orifice(c.p, t, port, fromT, open, runnerFlow, fill * (c.p > port ? t : fromT));
+            c.in = -runnerFlow * into;
             float dm = into * dt;
             c.p += fill * (into > 0 ? fromT : t) * into;
             part[3] += dm * enthalpy(into > 0 ? fromT : t);
             if (into <= 0) {
                 c.gas.heat = c.gas.mass * t;
-                c.gas.give(c.runnerGas, -dm);
+                c.gas.give(back, -dm);
             } else {
                 if (returning) {
-                    if (dm > c.runnerGas.mass) dm = c.runnerGas.mass;
-                    c.runnerGas.give(c.gas, dm);
+                    if (dm > back.mass) dm = back.mass;
+                    back.give(c.gas, dm);
                     dm = into * dt - dm;
                 }
-                c.gas.mass += dm, c.gas.fresh += dm * row[index][charge];
-                c.gas.fuel += dm * row[index][charge] * mixtureHeat * fuelOn * c.feed;
+                const float share = row[index % count][charge];
+                c.gas.mass += dm, c.gas.fresh += dm * share;
+                c.gas.fuel += dm * share * mixtureHeat * fuelOn * c.feed;
             }
         }
-        r.forth.put(now, bounce - runnerFlow * into); // forth runs to the plenum
-        c.easeIn = 1 / (runnerFlow + runnerDrag * absolute(c.lastIn));
-        suck += 2 * r.a * c.easeIn;
-        ports += c.easeIn;
+        if (final) {
+            // forth runs to the plenum
+            r.forth.put(now, rotor ? r.b + c.in + beside(index, &Cylinder::in) : bounce - runnerFlow * into);
+            own.easeIn = 1 / (runnerFlow + runnerDrag * absolute(own.lastIn));
+            suck += 2 * r.a * own.easeIn;
+            ports += own.easeIn;
+        }
 
         // Torque from the slope of the volume, valid at rest as well.
         moment += (c.p - P0) * swept * swing * (Turn / (4 * pi));
@@ -620,7 +701,7 @@ struct Source {
         float bar = c.p * 1e-5f;
         if (bar > c.high) c.high = bar;
         c.slow += (bar - c.slow) * .012f;
-        float hit = bar - c.slow + c.tap, along = row[index][place];
+        float hit = bar - c.slow + c.tap, along = row[index % count][place];
         c.tap -= c.tap * .06f;
         force[0] += hit * along, force[1] += hit * (2 * along * along - 1), force[2] += hit;
     }
@@ -747,7 +828,7 @@ struct Source {
         // The thin wall of the plenum lets the same jet out into the engine bay, past every pipe, so this hiss has
         // no pitch. It is full while the jet is at the speed of sound, fades as the plenum fills and is gone with the
         // plate open. That it does not grow with the gap is a choice: it must not swamp the engine at light load.
-        wall += (Hiss * hiss * clamp(2 * rush * rush, 0, 1) - wall) * .22f; // to 4 kHz
+        wall += ((rotor ? RotorHiss : Hiss) * hiss * clamp(2 * rush * rush, 0, 1) - wall) * .22f; // to 4 kHz
         wallLow += (wall - wallLow) * .065f;                                // from 1 kHz
         for (int i = 0; i < count; i++) {
             auto &c = cyl[i];

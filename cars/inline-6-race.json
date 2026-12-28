@@ -76,7 +76,9 @@
     "reliefMm": 36,
     "reliefVent": 1,
     "whistle": 0.8,
-    "boostNoise": 0.5
+    "boostNoise": 0.5,
+    "rotary": 0,
+    "bridge": 0
   },
   "cylinders": [
     { "angle": 0, "side": 0, "headerM": 0.69, "runnerM": 0.22, "charge": 1.02, "place": -1 },

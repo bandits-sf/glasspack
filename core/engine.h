@@ -18,7 +18,7 @@ enum { ENGINE_LEVELS = 6 }; // gain of exhaust, intake, block and air, then peak
 
 // Spec: version, cylinder count, the fields below in order, then one row per cylinder in firing order.
 // Each entry: name, unit, lowest, highest, what it does. Tools read these two lists as text.
-#define ENGINE_VERSION 3
+#define ENGINE_VERSION 4
 // clang-format off
 #define ENGINE_FIELDS(F) \
 F(litres, "L", .2, 12, "Swept volume. More gas per firing: deeper and stronger pulses, more torque.") \
@@ -35,7 +35,7 @@ F(evcDeg, "deg", 340, 430, "Exhaust closes. Later overlaps the intake: lumpier i
 F(ivMm, "mm", 15, 65, "Intake valve diameter, each. Larger breathes better at high rpm.") \
 F(ivCount, "count", 1, 3, "Intake valves per cylinder.") \
 F(ivLiftMm, "mm", 4, 18, "Intake valve lift. Sets the strength of the intake pulse.") \
-F(ivoDeg, "deg", 290, 370, "Intake opens. Earlier lets burnt gas into the runner: rougher idle.") \
+F(ivoDeg, "deg", 290, 400, "Intake opens. Earlier lets burnt gas into the runner: rougher idle.") \
 F(ivcDeg, "deg", 540, 660, "Intake closes. Later moves the torque and the intake note up the rev range.") \
 F(burnDeg, "deg", 20, 90, "Burn length at 3000 rpm and full load. Shorter is harder and louder in the block.") \
 F(burnMidDeg, "deg", 2, 40, "Crank angle where half the fuel has burnt. Later is hotter and louder at the tip.") \
@@ -79,7 +79,7 @@ F(valveHit, "ratio", 0, 3, "Loudness of valves landing on their seats. Tick at i
 F(camRpm, "rpm", 0, 12000, "Speed where a second set of cams takes over under load, 0 for one set only. The note hardens there.") \
 F(evo2Deg, "deg", 90, 180, "Second set: exhaust opens.") \
 F(evc2Deg, "deg", 340, 430, "Second set: exhaust closes.") \
-F(ivo2Deg, "deg", 290, 370, "Second set: intake opens.") \
+F(ivo2Deg, "deg", 290, 400, "Second set: intake opens.") \
 F(ivc2Deg, "deg", 540, 660, "Second set: intake closes. Later fills better at high revs only.") \
 F(evLift2Mm, "mm", 4, 18, "Second set: exhaust valve lift.") \
 F(ivLift2Mm, "mm", 4, 18, "Second set: intake valve lift. More lift is a louder intake.") \
@@ -95,9 +95,11 @@ F(chargeL, "L", 1, 40, "Volume of the pipes and cooler between turbo or supercha
 F(reliefMm, "mm", 0, 80, "Blowoff valve bore. It lets the turbo pressure out when the throttle shuts. Small ones flutter first, 0 is no valve and flutters most. A Roots supercharger has a valve of its own instead.") \
 F(reliefVent, "0..1", 0, 1, "Where the turbo's blowoff valve leads: 0 back into the intake, quieter, 1 into the open. Not for a Roots supercharger.") \
 F(whistle, "ratio", 0, 3, "Loudness of the whistle of a turbo, or the whine of a supercharger.") \
-F(boostNoise, "ratio", 0, 3, "Loudness of the air in a turbo or supercharger: rush, blowoff and flutter.")
+F(boostNoise, "ratio", 0, 3, "Loudness of the air in a turbo or supercharger: rush, blowoff and flutter.") \
+F(rotary, "0 no, 1 yes", 0, 1, "Rotary engine. Each row below is then a rotor, up to 4, and litres counts one chamber of each. Valves are ports without lift or tick. Give their angles and those of the burn as two thirds of the turn of the shaft.") \
+F(bridge, "share", 0, 1, "Race port of a rotary: this share of the intake is a slot that opens 90 degrees of the shaft before exhaust top. The idle misses and goes brap.")
 #define ENGINE_ROWS(F) \
-F(angle, "deg", 0, 719.9, "Firing angle. The spacing sets the beat.") \
+F(angle, "deg", 0, 719.9, "Firing angle. The spacing sets the beat. A rotor fires once a turn, so 0 and 180 for two.") \
 F(side, "0 A, 1 B", 0, 1, "Which collector the header joins.") \
 F(headerM, "m", .1, 2, "Header length. Unequal lengths split the pulses apart.") \
 F(runnerM, "m", .08, 1, "Intake runner length. Sets the intake tuning speed.") \
@@ -134,7 +136,7 @@ ENGINE_API int engine_road(Engine *, float speed, int gear, float shaft);
 // Mean crank torque of the last block, N m. It carries each compression and firing stroke.
 ENGINE_API float engine_torque(Engine *);
 ENGINE_API float engine_peak(Engine *);  // best full-throttle torque, N m
-ENGINE_API float engine_angle(Engine *); // 0..720
+ENGINE_API float engine_angle(Engine *); // of the crank, 0..720, or 0..1080 of the shaft of a rotary
 ENGINE_API float engine_cam(Engine *);   // share of the cylinders on the second set of cams, 0..1
 ENGINE_API float engine_burst(Engine *); // strongest exhaust burst since the last call, about 0..1
 // For measurements, as of the last block, zeros before the first. First cylinder: 0 pressure in Pa, 2 its peak in

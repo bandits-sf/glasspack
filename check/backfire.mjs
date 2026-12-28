@@ -38,7 +38,9 @@ for (const id of Object.keys(cars).filter((_, i) => i % of === part - 1)) {
   const none = lift(plan(0)), some = lift(plan(0.3)), full = lift(plan(1)), most = lift(plan(2)), own = lift(plan(1), true)
   // How far the bangs stand out depends on chance by a decibel or two, so take the mean of six drives.
   const gain = [1, 2, 3, 4, 5, 6].reduce((a, seed) => a + (lift(plan(2), false, seed).lift - lift(plan(0), false, seed).lift) / 6, 0), clear = gain > 3
-  const good = none.bangs < some.bangs && full.bangs >= 3 && own.bangs >= 3 && some.bangs < 0.8 * full.bangs && full.lift < most.lift // some engines are nearly as loud off the gas, so 1 can hide in it
+  // A race rotary pops as often by itself, but far more quietly.
+  const more = none.bangs < some.bangs || some.lift > none.lift + 6
+  const good = more && full.bangs >= 3 && own.bangs >= 3 && some.bangs < 0.8 * full.bangs && full.lift < most.lift // some engines are nearly as loud off the gas, so 1 can hide in it
   if (!good || (!clear && !known.includes(id))) failed++
   console.log(!good ? 'FAIL' : clear ? 'ok  ' : known.includes(id) ? 'MISS' : 'FAIL', id.padEnd(18), 'bangs at 0, 0.3, 1, and 1 with own physics:', none.bangs, some.bangs, full.bangs, own.bangs, ` stands out by ${gain.toFixed(1)} dB, loudest after lift at 0, 0.3, 1, 2, and 1 with own physics, dB:`, [none, some, full, most, own].map((x) => x.lift.toFixed(1)).join(' '))
 }

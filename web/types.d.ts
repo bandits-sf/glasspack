@@ -42,7 +42,7 @@ export interface State {
   limiter: boolean
   /** On the second set of cams, for an engine that has one. */
   cam: boolean
-  /** Crank angle, 0 to 720 degrees. */
+  /** Crank angle, 0 to 720 degrees. Of a rotary the angle of the shaft, 0 to 1080. */
   angle: number
   /** Strongest exhaust burst since the last report, 0 to 1. */
   pop: number

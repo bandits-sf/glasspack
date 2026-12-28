@@ -54,7 +54,7 @@ export const presets = [
   { name: 'Loud Roots', size: 1.2, set: { charger: 3, boostBar: 1.2, whistle: 1.5 } },
 ]
 // Dimensions that a control above already sets by itself, or that only the gear list may set.
-const taken = new Set([...boost, 'litres', 'redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'crankInertia', 'steepening', 'tailM', 'tailMm', 'join', 'topSpeed', 'pull', 'gears', 'afterfire', 'afterfireMs', 'afterfireHz', 'afterfireRing', 'crackleSeconds'])
+const taken = new Set([...boost, 'rotary', 'bridge', 'litres', 'redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'crankInertia', 'steepening', 'tailM', 'tailMm', 'join', 'topSpeed', 'pull', 'gears', 'afterfire', 'afterfireMs', 'afterfireHz', 'afterfireRing', 'crackleSeconds'])
 export const dimensions = [...fields.engine, ...fields.driving].filter((f) => !taken.has(f.name) && !/^gear\d$/.test(f.name))
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length

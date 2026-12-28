@@ -94,7 +94,7 @@ struct alignas(16) Car {
     Engine *engine;
     double f[CarFieldCount], litres, idle, redline, peak, dt; // peak torque, N m. dt: s per step
     double weight;                                            // kg
-    int cylinders, top;                                       // top: highest gear
+    int cylinders, cycle, top; // chambers that fire in a cycle, its length in degrees, highest gear
 
     // Driver and gearbox.
     Ignition ignition;
@@ -243,7 +243,7 @@ struct alignas(16) Car {
     }
     // First burns are uneven: some cylinders miss until the walls and the mixture settle.
     bool missed(bool starting) {
-        const int now = int(double(engine_angle(engine)) * cylinders / 720);
+        const int now = int(double(engine_angle(engine)) * cylinders / cycle);
         if (now != slot) {
             slot = now;
             miss = starting && lit > 0 && burns < cylinders && burns++ > 0 && startChance() > .55 + .4 * burns / cylinders;
@@ -323,13 +323,13 @@ struct alignas(16) Car {
     // Throttle and brake together, standing in first gear, hold the engine at a speed to move off with. The spark is cut
     // for at least two cycles, and decided at each firing.
     void holdLaunch() {
-        const double most = idle + .45 * (redline - idle), turn = rpm * 6 * dt, beat = 720. / cylinders;
+        const double most = idle + .45 * (redline - idle), turn = rpm * 6 * dt, beat = double(cycle) / cylinders;
         lid = late = 1, dropped = 0;
         hold -= turn;
         if ((sinceBeat += turn) <= beat) return;
         sinceBeat -= beat;
         chance(); // unused, but the original draws here
-        if (!limiter && rpm > most) limiter = true, hold = 1440;
+        if (!limiter && rpm > most) limiter = true, hold = 2 * cycle;
         // A large supercharger can stop the crank within those two cycles, so there the spark comes back sooner.
         else if (rpm < most * (hold < 0 ? .98 : charged ? .85 : 0)) limiter = false;
     }
@@ -511,7 +511,10 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     c->engine = engine;
     for (int i = 0; i < CarFieldCount; i++) c->f[i] = data[1 + i];
     const float *s = spec + 2;
-    c->litres = s[litres], c->idle = s[idleRpm], c->redline = s[redlineRpm], c->cylinders = int(spec[1]);
+    // A rotary takes in its litres in one turn, like a piston engine of twice the size.
+    c->litres = s[litres] * (s[rotary] >= .5f ? 2 : 1), c->idle = s[idleRpm], c->redline = s[redlineRpm];
+    const bool rotor = s[rotary] >= .5f;
+    c->cylinders = int(spec[1]) * (rotor ? Faces : 1), c->cycle = rotor ? 1080 : 720;
     c->explosive = s[afterfire] > 0, c->charged = s[charger] >= .5f;
     c->peak = levels[4], c->dt = Step / double(rate), c->top = int(c->f[gears]);
     // The car weighs what gives the first-gear pull asked for, less 17% for friction. A charger adds torque, not weight,
