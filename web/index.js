@@ -57,7 +57,7 @@ export async function createEngine(context, car = 'v8', { seed = random() } = {}
   const listen = () => send('place', PLACES.indexOf(place), parts.reduce((m, p) => m | (1 << PARTS.indexOf(p)), 0))
   const engine = {
     output,
-    state: { rpm: 0, speed: 0, gear: 0, throttle: 0, brake: 0, load: 0, firing: false, running: 'off', limiter: false, cam: false, angle: 0, pop: 0, automatic: true, redline: plan.redline },
+    state: { rpm: 0, speed: 0, gear: 0, throttle: 0, brake: 0, load: 0, firing: false, running: 'off', limiter: false, cam: false, angle: 0, pop: 0, boost: 0, automatic: true, redline: plan.redline },
     onstate: null,
     start() { send('start') },
     stop() { send('stop') },

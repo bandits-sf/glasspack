@@ -46,6 +46,8 @@ export interface State {
   angle: number
   /** Strongest exhaust burst since the last report, 0 to 1. */
   pop: number
+  /** Pressure behind the throttle in bar, for a gauge. Below 0 is vacuum. Only a turbo or supercharger gets it well above. */
+  boost: number
   automatic: boolean
   redline: number
 }

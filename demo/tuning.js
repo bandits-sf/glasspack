@@ -45,6 +45,7 @@ export const controls = [
 const byId = Object.fromEntries(controls.map((c) => [c.id, c])), boost = controls.filter((c) => c.tab === 'boost').map((c) => c.id)
 // Ready-made chargers. size, whistle and boostNoise are against those that fit the engine. What they leave out stays as it is there.
 export const presets = [
+  { name: 'No boost', size: 1, set: {} },
   { name: 'Street turbo', size: 0.9, set: { charger: 1, boostBar: 0.6, reliefVent: 0.2, whistle: 0.6, boostNoise: 0.35 } },
   { name: 'Big turbo', size: 1.3, set: { charger: 1, boostBar: 1.4 } },
   { name: 'Flutter', size: 1, set: { charger: 1, boostBar: 1.2, reliefMm: 0 } },
@@ -96,6 +97,8 @@ export function withPreset(design, { size, set }) {
   for (const id of ['whistle', 'boostNoise']) if (id in set) next[id] = tidy(set[id] * natural(design, id))
   return { ...set, ...next }
 }
+// The place in the list of the preset that a design has, or -1 once one of its settings was changed.
+export const presetOf = (design) => (value(design, 'charger') ? presets.findIndex((p) => { const set = withPreset(design, p); return boost.every((id) => value({ ...design, set }, id) === value(design, id)) }) : 0)
 // Range of a control. An engine outside the usual range widens it.
 // The final drive stops where the car would pass the highest top speed there is.
 export const range = (design, id) => {

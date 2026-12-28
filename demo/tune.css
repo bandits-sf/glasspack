@@ -28,8 +28,6 @@
 .undo{min-width:44px;min-height:40px;padding:0;border-color:transparent;background:none;font-size:20px;line-height:1}
 .undo.off{visibility:hidden}.set>.undo{order:-1}.set>label,.set>.label{order:-2}
 .set .choice{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.choice button{flex:1 1 0;min-width:max-content;padding:0 8px}
-.set .many{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:389px){.set .many{grid-template-columns:1fr 1fr}}
 #chart{display:block;width:100%;height:150px;margin:10px 0 2px;overflow:visible}
 #chart path{fill:none;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}#chart .way{stroke-width:4;stroke-linejoin:round}#chart .faint{opacity:.35}
 .axis{display:flex;justify-content:space-between;font-size:14px;font-weight:650}

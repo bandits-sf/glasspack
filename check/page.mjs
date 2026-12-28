@@ -58,7 +58,7 @@ async function open(tag) {
           if (!b.classList.contains('pedal') && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)) out.push('clipped ' + b.textContent)
         }
         for (const id of ['where', 'pick', 'gas', 'brake', 'power', 'cars', 'heard']) if (box(id).bottom + scrollY > innerHeight) out.push(`${id} not on the first screen, ends at ${box(id).bottom + scrollY}`)
-        const ids = ['where', 'mid', 'gas', 'brake', 'top', 'name', 'fact', 'pick', 'cars', 'sound-open', 'dial']
+        const ids = ['where', 'mid', 'gas', 'brake', 'top', 'title', 'heard', 'fact', 'pick', 'cars', 'boost-open', 'sound-open', 'keys-open', 'dial', 'boost']
         for (const a of ids) for (const b of ids) {
           const r = box(a), s = box(b)
           if (a < b && r.left < s.right - 1 && s.left < r.right - 1 && r.top < s.bottom - 1 && s.top < r.bottom - 1) out.push(`${a} overlaps ${b}`)
@@ -154,12 +154,20 @@ async function size(tag) {
   await p.keyboard.down('w'); await p.waitForTimeout(1500)
   assert.ok((await t.rpm()) > 2000, 'gas has no effect'); assert.notEqual(await p.locator('#gear').textContent(), 'N')
   // Everything stays in view on the gas.
-  for (const id of ['#name', '#tools', '#fact', '#choose', '#power', '#lap', '#dial', '#gas', '#brake', '#where']) assert.ok(await p.locator(id).evaluate((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(n).opacity === '1'), id + ' hides on the gas')
+  for (const id of ['#title', '#tools', '#fact', '#choose', '#power', '#lap', '#dial', '#gas', '#brake', '#where']) assert.ok(await p.locator(id).evaluate((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(n).opacity === '1'), id + ' hides on the gas')
   await t.shot('pull')
   // Keys 1 to 3 change car, the engine starts again by itself, and a held pedal still counts.
   await p.keyboard.press('2'); assert.equal(await t.chosen(), b.id)
   await p.waitForTimeout(3000); assert.ok((await t.rpm()) > b.idle * 1.6, 'held gas lost on a switch')
   await p.keyboard.up('w'); await p.waitForTimeout(3300)
+  // Boost is one press away. The car drives on with it, the gauge shows vacuum, then boost, and the next car keeps it.
+  const boost = async (name) => { await p.click('#boost-open'); await t.layout('boost panel'); await p.locator('#boosts').getByRole('button', { name }).click(); assert.ok(!(await p.locator('#boosts').isVisible()), 'the boost panel stays open') }
+  const bar = async () => Number((await p.locator('#bar').textContent()).replace('−', '-'))
+  assert.ok(!(await p.locator('#boost').isVisible()), 'a gauge without boost'); await boost('Big turbo'); await p.waitForTimeout(1500)
+  assert.equal(await t.power(), 'Stop', 'boost stops the car'); assert.ok((await bar()) < -0.3, 'no vacuum: ' + (await bar())); await t.layout('boost')
+  await p.keyboard.down('w'); await p.waitForFunction(() => parseFloat(document.getElementById('bar').textContent) >= 0.8, null, { timeout: 9000 }); await t.shot('boost'); await p.keyboard.up('w')
+  await p.keyboard.press('1'); assert.equal(await p.locator('#boosts [aria-pressed=true]').textContent(), 'Big turbo', 'the next car loses the boost'); await t.layout('boost on the next car')
+  await boost('No boost'); assert.ok(!(await p.locator('#boost').isVisible())); await p.waitForFunction(() => !location.hash.includes('charger'), null, { timeout: 3000 }); await p.keyboard.press('2'); await p.waitForTimeout(2500)
   // Shift buttons only with manual gears, and they stay while driving.
   assert.ok(!(await p.locator('#up').isVisible())); await p.click('#box'); await p.waitForTimeout(150); assert.ok(await p.locator('#up').isVisible(), 'no shift buttons'); await t.layout('manual gears')
   await p.click('#box'); await p.waitForTimeout(150); assert.ok(!(await p.locator('#up').isVisible()))

@@ -1,6 +1,6 @@
 // The tuning panel beside the page. What the controls mean is in tuning.js. It knows nothing about the sound: every change
 // goes to onedit(design, wait), wait in milliseconds, longer while a slider still moves.
-import { changed, controls, dimension, dimensions, gearRange, MOST_GEARS, natural, presets, range, speedIn, tidy, toCode, toHash, value, withGears, withPreset } from './tuning.js'
+import { changed, controls, dimension, dimensions, gearRange, MOST_GEARS, natural, range, speedIn, tidy, toCode, toHash, value, withGears } from './tuning.js'
 const $ = (id) => document.getElementById(id)
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild }
 const tabs = [['engine', 'Engine'], ['exhaust', 'Exhaust'], ['boost', 'Boost'], ['backfire', 'Backfire'], ['gears', 'Gears'], ['exact', 'Every part']]
@@ -47,11 +47,6 @@ function row(c) {
 let gearsShow = () => {}, shows = {}
 const showAll = () => { for (const show of Object.values(shows)) show() }
 const after = (c) => { if (c.id === 'final') gearsShow(); if (c.id === 'litres') shows.flywheel?.(); if (c.id === 'charger') showAll() }
-function ready() {
-  const el = make(`<div class="set"><span class="label">Ready-made</span><div class="choice many" role="group" aria-label="Ready-made">${presets.map((p) => `<button>${p.name}</button>`).join('')}</div></div>`)
-  el.querySelectorAll('button').forEach((b, i) => (b.onclick = () => { design.set = withPreset(design, presets[i]); showAll(); edited() }))
-  return el
-}
 function gearbox() {
   const el = make(`<div><svg id="chart" viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Revs against road speed in each gear"></svg><div class="axis"><span>0</span><span id="fastest"></span></div>
     <div class="set"><span class="label">Number of gears</span><span class="num"><button id="fewer" aria-label="One gear less">−</button><b id="count"></b><button id="more" aria-label="One gear more">+</button></span><button class="undo" aria-label="Undo gears">↺</button></div><div id="ratios"></div></div>`)
@@ -113,7 +108,7 @@ function open(id) {
   for (const b of $('tabs').children) { const on = b.dataset.id === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
   $('body').setAttribute('aria-label', tabs.find((t) => t[0] === id)[1])
   const list = controls.filter((c) => c.tab === id).map(row)
-  $('body').replaceChildren(...(id === 'gears' ? [gearbox(), ...list] : id === 'boost' ? [ready(), ...list] : id === 'exact' ? [exact()] : list))
+  $('body').replaceChildren(...(id === 'gears' ? [gearbox(), ...list] : id === 'exact' ? [exact()] : list))
   $('body').scrollTop = 0
 }
 async function copy(button, what, label) {

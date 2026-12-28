@@ -36,9 +36,20 @@
     <div id="revs" aria-hidden="true"><i></i></div>
     <b id="cam" hidden>High cams</b>
   </div>
+  <!-- Vacuum fills from the left down, boost from the left over the top. The free quarter holds the number. -->
+  <div id="boost" hidden>
+    <svg viewBox="0 0 100 100" role="img" aria-label="Boost">
+      <path class="track" d="M7 53A43 43 0 0 0 50 93"/><path class="track" d="M7 47A43 43 0 0 1 93 50"/>
+      <path id="vacuum" pathLength="1" d="M7 53A43 43 0 0 0 50 93"/><path id="press" pathLength="1" d="M7 47A43 43 0 0 1 93 50"/>
+      <g id="wheel" transform="translate(9 9) scale(.74)"><path d="M50 32A18 18 0 1 0 68 50V32z"/><path d="M50 50q7-3 5-11M50 50q6 5 12-1M50 50q-1 8 6 11M50 50q-7 3-5 11M50 50q-6-5-12 1M50 50q1-8-6-11"/></g>
+    </svg>
+    <p><b id="bar">0.0</b><small>bar</small></p>
+  </div>
   <div id="tools">
+    <button id="boost-open" aria-expanded="false" aria-controls="boosts">Boost</button>
     <button id="sound-open" aria-expanded="false" aria-controls="side">Sound</button>
     <button id="keys-open" aria-expanded="false" aria-controls="keys" aria-label="Keyboard controls">?</button>
+    <div id="boosts" class="panel" role="group" aria-label="Boost" hidden></div>
     <div id="side" class="panel" role="group" aria-label="Sound" hidden>
       <label>Volume<input type="range" id="volume" min="0" max="1" step=".01" value=".7"></label>
       <fieldset><legend>Parts of the sound</legend><div class="row" id="parts"></div></fieldset>

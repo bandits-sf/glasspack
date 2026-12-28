@@ -36,6 +36,17 @@ p{margin:0}
 /* The last stretch is past the redline. A gap in the bar marks where it starts. */
 #revs::after{content:"";position:absolute;inset:0 0 0 94%;border-left:4px solid var(--bg);background:color-mix(in srgb,var(--ink) 55%,transparent)}
 
+/* The boost gauge stands after the readouts, which stay in the middle. */
+#boost{--size:clamp(84px,7cqw,100px);grid-area:tools;justify-self:start;align-self:start;margin-top:16px;position:relative;width:var(--size);height:var(--size);line-height:1;font-variant-numeric:tabular-nums}
+#boost svg{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:var(--ink);stroke-width:4}
+#boost .track,#vacuum,#press{stroke-width:10}#boost .track{stroke:var(--soft)}
+#vacuum,#press{stroke-dasharray:1 2;stroke-dashoffset:1;transition:stroke-dashoffset .09s linear}#vacuum{stroke:color-mix(in srgb,var(--ink) 55%,transparent)}
+#wheel{stroke-width:5}
+#boost p{position:absolute;left:58%;top:63%}#boost b{display:block;font-size:calc(var(--size)*.22);font-weight:900;letter-spacing:-.03em;white-space:nowrap}#boost small{display:block;margin-top:2px;font-size:14px;font-weight:700}
+
+/* Ready-made boost: turbos in the first column, superchargers in the second. */
+#boosts{grid-auto-flow:column;grid-template-rows:repeat(4,auto);gap:6px}
+
 #tools{grid-area:tools;display:flex;justify-content:flex-end;align-items:start;gap:8px;position:relative;z-index:2}
 #tools>button{min-height:44px}#keys-open{padding:0;width:44px}
 .panel{position:absolute;top:54px;right:0;width:min(330px,calc(100cqw - 32px));padding:18px;display:grid;gap:16px;background:var(--bg);border:2px solid var(--ink);border-radius:20px}
@@ -126,10 +137,13 @@ summary::before{content:"";flex:none;width:10px;height:10px;border:solid;border-
 .two p+p{margin-top:12px}#about p{max-width:62ch}
 
 @container(max-width:1199px){#pick button{font-size:14px;font-stretch:90%}}
+/* Three buttons and the gauge do not fit in one row here, so the last button goes below the others. */
+@container(min-width:1024px) and (max-width:1279px){#tools{flex-wrap:wrap;align-content:start}#tools>button{padding:0 12px}#boost:not([hidden])~#tools{padding-left:96px}}
 @container(max-width:1023px){
  #stage{min-height:0;grid-template:auto auto auto auto clamp(96px,100svh - 668px,100cqw) auto auto/minmax(0,1fr) auto;grid-template-areas:"top top" "choose choose" "name tools" "dial dial" "space space" "go go" "fact fact";gap:12px;padding:16px 16px 24px}
  #view{height:var(--view,100%)}
  #name{max-width:46ch}h1{font-size:26px}#heard{margin-top:4px;font-size:15px;line-height:1.35}
+ #boost{--size:80px;grid-area:dial;justify-self:center;margin-top:8px;left:290px}
  #dial{width:min(100%,460px);justify-self:center}#dial #rpm{font-size:56px}#dial b{font-size:30px}#dial small{margin-top:4px}#revs{margin-top:8px}
  #choose{margin-bottom:0}#pick{overflow-x:auto;scrollbar-width:none}#pick button{flex:1 0 auto;min-width:84px;padding:4px 10px 7px;gap:0}#pick canvas{width:40px;height:40px}
  #deck{display:contents}
@@ -141,6 +155,11 @@ summary::before{content:"";flex:none;width:10px;height:10px;border:solid;border-
 }
 @container(max-width:959px){#top p{display:none}#top strong{margin-right:auto}}
 @container(max-width:699px){
+ /* The name shares its row with two buttons, so what is said about the car goes below both. */
+ #stage{grid-template-rows:auto auto auto auto auto clamp(96px,100svh - 668px,100cqw) auto auto;grid-template-areas:"top top" "choose choose" "name tools" "heard heard" "dial dial" "space space" "go go" "fact fact"}
+ #name{display:contents}#title{grid-area:name;align-self:center;font-size:22px}#heard{grid-area:heard;margin-top:-6px}#tools>button{padding:0 10px}
+ #boost{--size:72px;left:0;justify-self:end;margin-top:6px}#boost small{font-size:12px;margin-top:0}
+ #stage:has(#boost:not([hidden])) #dial{width:calc(100% - 86px);justify-self:start;column-gap:8px}#stage:has(#boost:not([hidden])) #rpm{font-size:46px}#stage:has(#boost:not([hidden])) #dial b:not(#cam,#rpm){font-size:26px}
  #top p,#top .more{display:none}#top strong{margin-right:auto;font-size:22px}#top .link,#top button{padding:0 12px}#top .link{gap:7px}#code pre{font-size:13px;padding:14px}#code button{padding:0 10px;font-size:15px}#code>div{gap:2px}
  #cars{gap:4px;padding:4px}#cars button{padding:4px;font-size:14px}#cars i{display:none}
  #mid,#gears{gap:6px}#mid button{padding:0 10px;font-size:15px;white-space:nowrap}#power{min-width:76px}
@@ -158,6 +177,6 @@ summary::before{content:"";flex:none;width:10px;height:10px;border:solid;border-
  #brake{width:128px;height:84px}#gas{width:98px;height:104px}
 }}
 @media(max-height:780px){@container(min-width:1024px){#stage{padding-block:16px;row-gap:8px}#pick button{padding:4px 4px 6px;gap:0}#pick canvas{width:44px;height:44px}#gas{height:116px}#brake{height:86px}}}
-@media(max-height:720px){@container(max-width:699px){#heard{display:none}#stage{padding-top:10px;gap:9px}#gas{height:86px}#brake{height:72px}}}
+@media(max-height:720px){@container(max-width:699px){#heard{display:none}#stage{padding-top:10px;gap:9px;grid-template-rows:auto auto auto auto 96px auto auto;grid-template-areas:"top top" "choose choose" "name tools" "dial dial" "space space" "go go" "fact fact"}#gas{height:86px}#brake{height:72px}}}
 @media(hover:none){#keys-open,kbd{display:none}#choose [aria-pressed=false]:hover,#place [aria-pressed=false]:hover{background:none}}
 @media(prefers-reduced-motion:reduce){.pad{transform:none!important}#power.new{animation:none}body,#about,#use,summary::before{transition:none!important}}

@@ -133,13 +133,18 @@ export class Player {
     }
     return out
   }
+  // Pressure behind the throttle in bar, 0 is the air outside. The engine reports none before it first runs.
+  boost(engine) {
+    const pascal = new Float32Array(this.e.memory.buffer, this.e.engine_probe(engine), 2)[1]
+    return pascal ? pascal / 1e5 - 1.01325 : 0
+  }
   state() {
     const { e, plan } = this
     if (this.mode === 'follow') {
       const { own, game } = this
-      return { rpm: this.rpm, speed: game.speed, gear: game.gear, throttle: game.throttle, brake: 0, load: e.engine_torque(own) / e.engine_peak(own), firing: !!this.firing, running: this.on ? 'running' : 'off', limiter: !!this.limiter, cam: e.engine_cam(own) > 0.5, angle: e.engine_angle(own), pop: Math.min(1, e.engine_burst(own)), automatic: false, redline: plan.redline }
+      return { rpm: this.rpm, speed: game.speed, gear: game.gear, throttle: game.throttle, brake: 0, load: e.engine_torque(own) / e.engine_peak(own), firing: !!this.firing, running: this.on ? 'running' : 'off', limiter: !!this.limiter, cam: e.engine_cam(own) > 0.5, angle: e.engine_angle(own), pop: Math.min(1, e.engine_burst(own)), boost: this.boost(own), automatic: false, redline: plan.redline }
     }
     const s = new Float32Array(e.memory.buffer, e.car_state(this.car), 15)
-    return { rpm: s[0], speed: s[1], gear: s[2], throttle: s[3], brake: s[4], load: s[5], firing: s[6] > 0.5, running: ['off', 'starting', 'running'][s[7]], limiter: s[8] > 0.5, cam: s[12] > 0.5, angle: s[13], pop: s[14], automatic: this.auto, redline: plan.redline }
+    return { rpm: s[0], speed: s[1], gear: s[2], throttle: s[3], brake: s[4], load: s[5], firing: s[6] > 0.5, running: ['off', 'starting', 'running'][s[7]], limiter: s[8] > 0.5, cam: s[12] > 0.5, angle: s[13], pop: s[14], boost: this.boost(e.car_engine(this.car)), automatic: this.auto, redline: plan.redline }
   }
 }

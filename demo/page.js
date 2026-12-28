@@ -4,7 +4,7 @@ import { engines, groups, specs } from './cars.js'
 import { compare, facts } from './facts.js'
 import { createEngineView, drawEngineIcon } from './view.js'
 import * as tuner from './tune.js'
-import { changed, fromLink, plain, toCar, toCode, toHash, value } from './tuning.js'
+import { changed, fromLink, plain, presetOf, presets, toCar, toCode, toHash, value, withPreset } from './tuning.js'
 for (const e of engines) e.facts = facts(e.id, specs[e.id])
 const $ = (id) => document.getElementById(id)
 const calm = matchMedia('(prefers-reduced-motion:reduce)')
@@ -14,7 +14,7 @@ const byId = (id) => engines.find((e) => e.id === id)
 const read = (hash) => (byId(hash) ? plain(hash) : hash.includes('=') ? fromLink(hash) : null)
 let design = read(location.hash.slice(1)) ?? plain('v8'), engine = byId(design.base), group, sound, ctx, volume
 const redline = () => value(design, 'redlineRpm'), idle = () => value(design, 'idleRpm')
-let now = { rpm: 0, speed: 0, gear: 0, gas: 0, brake: 0, load: 0, fire: 1, state: 'off', box: true, auto: false }
+let now = { rpm: 0, speed: 0, gear: 0, gas: 0, brake: 0, load: 0, boost: 0, fire: 1, state: 'off', box: true, auto: false }
 const view = createEngineView($('view'))
 let dirty = true, moving = false, then = 0, place = 'outside', parts = ['Exhaust', 'Intake', 'Block', 'Air']
 
@@ -32,13 +32,17 @@ function frame(time) {
     text('gear', now.gear ? String(now.gear) : 'N')
     text('kmh', String(Math.round(now.speed * 3.6)))
     $('revs').firstChild.style.transform = `scaleX(${Math.min(1, now.rpm / redline() * 0.94).toFixed(3)})`
+    // The gauge ends at the next whole bar above the boost that is set, so a gentle charger moves it as far as a strong one.
+    const full = Math.ceil(value(design, 'boostBar') * 1.1), bar = Math.abs(now.boost) < 0.05 ? 0 : now.boost
+    text('bar', bar.toFixed(1).replace('-', '−'))
+    $('press').style.strokeDashoffset = 1 - Math.min(1, Math.max(0, bar / full)); $('vacuum').style.strokeDashoffset = 1 - Math.min(1, Math.max(0, -bar))
     text('power', now.state === 'off' ? 'Start' : 'Stop')
     for (const k of ['gas', 'brake']) $(k).style.setProperty('--p', now[k].toFixed(3))
     $('box').setAttribute('aria-pressed', now.box); $('up').hidden = $('down').hidden = now.box; $('lap').setAttribute('aria-pressed', lap?.kind === 'lap'); $('pull').setAttribute('aria-pressed', lap?.kind === 'lift')
     tuner.follow(now)
   }
 }
-const panels = { 'sound-open': 'side', 'keys-open': 'keys' }
+const panels = { 'boost-open': 'boosts', 'sound-open': 'side', 'keys-open': 'keys' }
 const opened = () => Object.keys(panels).find((b) => !$(panels[b]).hidden)
 function panel(button) {
   for (const b in panels) { const show = b === button && $(panels[b]).hidden; $(panels[b]).hidden = !show; $(b).setAttribute('aria-expanded', show) }
@@ -46,7 +50,7 @@ function panel(button) {
 for (const b in panels) $(b).onclick = () => panel(b)
 addEventListener('pointerdown', (e) => { if (e.target.closest?.('#stage') && !e.target.closest('button,.panel')) panel() })
 function receive(s) {
-  now = { rpm: s.rpm, speed: s.speed, gear: s.gear, gas: s.throttle, brake: s.brake, load: s.load, fire: +s.firing, pop: s.pop, cam: s.cam, limiter: s.limiter,
+  now = { rpm: s.rpm, speed: s.speed, gear: s.gear, gas: s.throttle, brake: s.brake, load: s.load, fire: +s.firing, pop: s.pop, boost: s.boost, cam: s.cam, limiter: s.limiter,
     state: { off: 'off', starting: 'crank', running: 'run' }[s.running], box: s.automatic || !!lap, auto: !!lap }
   if (now.state !== 'off') { starting = false; $('power').classList.remove('new') }
   if (lap) step(s)
@@ -187,11 +191,12 @@ function showGroup(g) {
 async function choose(e, next) {
   if (e === engine && group && !next) return
   const on = running(), manual = !now.box, gear = now.gear
-  engine = e; design = next ?? plain(e.id); last[e.group] = e.id
+  // Another car keeps the boost that was picked, in the size that fits it. Every other change belongs to the car before.
+  engine = e; design = next ?? { ...plain(e.id), set: withPreset(plain(e.id), presets[Math.max(0, presetOf(design))]) }; last[e.group] = e.id
   if (group?.id !== e.group) showGroup(groups.find((g) => g.id === e.group))
   document.documentElement.style.setProperty('--bg', e.ground)
   document.documentElement.style.setProperty('--ink', e.ink)
-  title(); tuner.show(design)
+  title(); boosted(); tuner.show(design)
   for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.id === e.group)
   for (const b of $('cars').children) b.setAttribute('aria-pressed', b.dataset.id === e.id)
   for (const b of $('table').querySelectorAll('[data-id]')) b.classList.toggle('on', b.dataset.id === e.id)
@@ -200,7 +205,7 @@ async function choose(e, next) {
   const row = $('pick'), b = row.querySelector('[aria-pressed=true]')
   row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2
   thumbs(); draw()
-  now = { ...now, rpm: 0, speed: 0, gear: 0, state: 'off', fire: 1, limiter: false, cam: 0 }; dirty = true
+  now = { ...now, rpm: 0, speed: 0, gear: 0, boost: 0, state: 'off', fire: 1, limiter: false, cam: 0 }; dirty = true
   topic = ''; since = -1e9; tell(true); arrange()
   example()
   address(); text('fail', '')
@@ -220,6 +225,11 @@ function title() {
   text('title', (design.name || engine.name).replace('-', '\u2011'))
   text('heard', changed(design) ? `Your version of the ${engine.name.replace('-', '\u2011')}.` : compare[engine.group]?.cars?.[engine.id]?.heard ?? '')
 }
+function boosted() {
+  const at = presetOf(design)
+  $('boost').hidden = !value(design, 'charger')
+  ;[...$('boosts').children].forEach((b, i) => b.setAttribute('aria-pressed', i === at))
+}
 function draw() {
   const own = toCar(design).cylinders
   view.setEngine({ ...engine, redline: redline(), idle: idle(), cylinders: engine.cylinders.map((c, i) => (own ? [c[0], c[1], c[2], own[i].headerM] : c)) })
@@ -236,7 +246,7 @@ function refuse(error) { console.error(error); text('fail', `This engine does no
 let timer, writing, busy = false, switching = 0, playing = ''
 function edit(next, wait = 0) {
   design = next
-  title(); draw(); example(); arrange()
+  title(); boosted(); draw(); example(); arrange()
   clearTimeout(writing); writing = setTimeout(address, 250) // browsers limit how often the address may change
   clearTimeout(timer); timer = setTimeout(swap, wait)
 }
@@ -331,6 +341,8 @@ for (const b of places) b.onclick = () => from(b.dataset.place)
 from(place)
 const all = [...parts]
 toggles('parts', all, (i) => parts.includes(all[i]), (i) => { parts = all.filter((p) => parts.includes(p) !== (p === all[i])); listen() })
+fill('boosts', presets, (p) => `<button>${p.name}</button>`)
+;[...$('boosts').children].forEach((b, i) => (b.onclick = () => { const next = { ...design, set: withPreset(design, presets[i]) }; tuner.show(next); edit(next); panel() }))
 fill('pick', groups, (g) => `<button data-id="${g.id}"><canvas></canvas><span>${g.name}</span></button>`)
 ;[...$('pick').children].forEach((b) => (b.onclick = () => choose(byId(last[b.dataset.id]))))
 
