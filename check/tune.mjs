@@ -41,14 +41,17 @@ const jobs = {
     await shot('backfire')
     await p.locator('[data-id=engine][role=tab]').click(); await p.locator('#n-litres').fill('6.2'); await p.locator('#n-litres').blur()
     await p.waitForTimeout(900); assert.equal(await state(), 'Stop'); assert.ok((await num('#kmh')) > 15, 'the car stopped at a change of size')
-    // A preset shows the controls of its charger, and only those. The car drives on.
+    // Ready-made boost is picked on the page. The panel then shows the controls of its charger, and only those. The car drives on.
+    const pick = async (name) => { await p.locator('#boost-open').click(); await p.locator('#boosts').getByRole('button', { name }).click() }
     await p.locator('[data-id=boost][role=tab]').click(); assert.ok(!(await p.locator('#n-boostBar').isVisible()))
-    await p.getByRole('button', { name: 'Loud Roots' }).click(); assert.equal(await p.locator('#n-boostBar').inputValue(), '1.2'); assert.ok(!(await p.locator('#n-reliefMm').isVisible()))
-    await p.getByRole('button', { name: 'Big turbo' }).click(); assert.ok(await p.locator('#n-reliefMm').isVisible()); assert.equal(await p.locator('#n-whistle').inputValue(), '1')
+    await pick('Loud Roots'); assert.equal(await p.locator('#n-boostBar').inputValue(), '1.2'); assert.ok(!(await p.locator('#n-reliefMm').isVisible()))
+    await pick('Big turbo'); assert.ok(await p.locator('#n-reliefMm').isVisible()); assert.equal(await p.locator('#n-whistle').inputValue(), '1')
     await p.waitForTimeout(900); assert.equal(await state(), 'Stop'); assert.ok((await num('#kmh')) > 15, 'the car stopped at a preset'); await shot('boost')
     // Without a charger its settings leave the link. They are back when it is.
     await p.getByRole('button', { name: 'None', exact: true }).click(); await until('a link without boost', async () => !/charger|boostBar|wheelMm/.test(p.url()), 3000); assert.ok(!(await p.locator('#example').textContent()).includes('boostBar'))
     await p.getByRole('button', { name: 'Turbo', exact: true }).click(); assert.equal(await p.locator('#n-boostBar').inputValue(), '1.4')
+    // A change of its parts leaves no ready-made one marked.
+    assert.equal(await p.locator('#boosts [aria-pressed=true]').textContent(), 'Big turbo'); await p.locator('#n-chargeL').fill('30'); await p.locator('#n-chargeL').blur(); assert.equal(await p.locator('#boosts [aria-pressed=true]').count(), 0)
     await p.locator('[data-id=gears][role=tab]').click()
     for (let i = 0; i < 2; i++) await p.locator('#fewer').click()
     await p.waitForTimeout(700); assert.equal(await p.locator('.gear').count(), 4); await shot('gears')
@@ -102,7 +105,7 @@ for (const tag in sizes) jobs[tag] = async () => {
   const { p, errors, shot } = await open(tag), bad = []
   for (const tab of ['engine', 'exhaust', 'boost', 'backfire', 'gears', 'exact']) {
     await p.locator(`[data-id=${tab}][role=tab]`).click()
-    if (tab === 'boost') await p.getByRole('button', { name: 'Flutter' }).click()
+    if (tab === 'boost') await p.getByRole('button', { name: 'Turbo', exact: true }).click()
     bad.push(...(await p.evaluate((tab) => {
       const out = [], box = (i) => document.getElementById(i).getBoundingClientRect(), say = (s) => out.push(`${tab}: ${s}`)
       if (document.documentElement.scrollWidth > innerWidth) say('sideways scroll ' + document.documentElement.scrollWidth)

@@ -43,7 +43,7 @@ const { rpm, speed, gear } = engine.state
 | `change(car, { keep })` | Another engine in the same place, with a short fade. With `keep: true` a running built-in car drives on. |
 | `place` | `'outside'`, `'inside'` or `'tunnel'`. |
 | `parts` | Which parts are heard: `['exhaust', 'intake', 'block', 'air']`. |
-| `state`, `onstate` | Speed, load, gear, limiter and more, about 45 times a second. |
+| `state`, `onstate` | Speed, load, gear, boost, limiter and more, about 45 times a second. |
 | `output` | The audio node. Connect it to a panner to place the car in your world. |
 | `destroy()` | Frees it. |
 

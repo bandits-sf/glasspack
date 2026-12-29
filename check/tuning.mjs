@@ -2,7 +2,7 @@
 // node check/tuning.mjs [1/4], a quarter of the engines
 import assert from 'node:assert/strict'
 import { cars, check } from '../dist/glasspack.js'
-import { changed, controls, dimensions, fromLink, presets, range, speedIn, start, toCar, toCode, toLink, value, withGears, withPreset, gearRange } from '../demo/tuning.js'
+import { changed, controls, dimensions, fromLink, presetOf, presets, range, speedIn, start, toCar, toCode, toLink, value, withGears, withPreset, gearRange } from '../demo/tuning.js'
 import { describe, pack } from '../web/pack.js'
 const [part, of] = (process.argv[2] ?? '1/1').split('/').map(Number), mine = Object.keys(cars).filter((_, i) => i % of === part - 1)
 const plain = (base) => ({ base, name: '', set: {}, raw: {} })
@@ -41,15 +41,22 @@ assert.equal(fromLink('engine=v8&litres=99').set.litres, 9); assert.equal(fromLi
 assert.ok(!('gears' in fromLink('engine=v8&gears=1_2_3').set)); assert.ok(!('gears' in fromLink('engine=v8&gears=3.000001_3').set))
 // A preset replaces the charger that was there, fits a larger engine, and leaves the rest alone.
 {
-  const [street, big, flutter] = presets, was = { ...plain('v8'), set: { litres: 9, reliefMm: 10, whistle: 3 } }, now = { ...was, set: withPreset(was, big) }
+  const [none, street, big, flutter] = presets, was = { ...plain('v8'), set: { litres: 9, reliefMm: 10, whistle: 3 } }, now = { ...was, set: withPreset(was, big) }
   assert.equal(now.set.litres, 9); assert.ok(!('reliefMm' in now.set) && !('whistle' in now.set)); assert.ok(now.set.wheelMm > 1.3 * cars.v8.engine.wheelMm)
   assert.deepEqual(withPreset(now, flutter), { litres: 9, ...flutter.set }); assert.equal(toCar({ ...now, set: withPreset(now, street) }).reliefVent, 0.2)
+  assert.deepEqual(withPreset(now, none), { litres: 9 })
+  // The page marks the one a design has, also when it comes from a link, and none once a part of it was changed.
+  for (const base of Object.keys(cars)) for (const [i, p] of presets.entries()) {
+    const d = { ...plain(base), set: withPreset(plain(base), p) }
+    assert.equal(presetOf(d), i, `${base} ${p.name}`); assert.equal(presetOf(fromLink(toLink(d))), i, `${base} ${p.name}, linked`)
+    if (i) assert.equal(presetOf({ ...d, set: { ...d.set, boostBar: 0.35 } }), -1)
+  }
   // On an engine whose own turbo is quieter, so is that of the preset.
   assert.equal(withPreset(plain('flat-6-race'), street).whistle, +(0.6 * cars['flat-6-race'].engine.whistle).toPrecision(5)); assert.ok(cars['flat-6-race'].engine.whistle < 1)
 }
 // Without a charger its settings do not count, whether it was taken off or never there. They count again once it is back.
 {
-  const big = { ...plain('v8'), set: withPreset(plain('v8'), presets[1]) }, off = { ...big, set: { ...big.set, charger: 0 } }, { charger, ...rest } = big.set
+  const big = { ...plain('v8'), set: withPreset(plain('v8'), presets[2]) }, off = { ...big, set: { ...big.set, charger: 0 } }, { charger, ...rest } = big.set
   for (const d of [off, { ...big, set: rest }]) { assert.ok(!changed(d)); assert.equal(toLink(d), 'engine=v8'); assert.deepEqual(toCar(d), { base: 'v8' }); assert.deepEqual(toCar({ ...d, set: { ...d.set, charger } }), toCar(big)) }
   assert.equal(toLink({ ...off, set: { ...off.set, compression: 9 } }), 'engine=v8&compression=9')
 }

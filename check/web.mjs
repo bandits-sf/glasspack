@@ -38,6 +38,13 @@ for (const id of Object.keys(cars).filter((_, i) => i % of === part - 1)) {
   p.command('stop'); run(p, 2.5); const rest = run(p, 0.5).level; assert.ok(rest < -60, `${id} does not stop, ${rest}`)
 }
 // Commands sent right after a change belong to the new engine.
+// For a gauge: vacuum at idle and off the gas, boost on it, whoever moves the car, and nothing before the first start.
+for (const how of ['drive', 'follow']) {
+  const plan = pack(describe({ base: 'v8', charger: 1, boostBar: 1.2 }), RATE); plan.levels ??= new Player(module, RATE).measure(plan)
+  const p = new Player(module, RATE, plan, 1), at = (throttle) => (how === 'drive' ? p.command('drive', { throttle, brake: 0 }) : p.command('follow', { rpm: throttle ? 5000 : 900, throttle, speed: 20, gear: 2 }))
+  assert.equal(p.state().boost, 0); p.command('start'); const read = (throttle, s) => { at(throttle); run(p, s); return p.state().boost }
+  const all = [read(0, 2), read(1, 3), read(0, 1)]; assert.ok(all[0] < -0.4 && all[1] > 0.6 && all[1] < 1.6 && all[2] < -0.4, `${how}: boost reads ${all}`)
+}
 const p = make('v8'); p.command('start'); run(p, 1)
 p.command('load', pack(describe('v12'), RATE), 2); p.command('start'); p.command('drive', { throttle: 0.5, brake: 0 }); run(p, 2)
 assert.equal(p.state().redline, cars.v12.engine.redlineRpm); assert.equal(p.state().running, 'running'); assert.ok(p.state().rpm > 1500)
