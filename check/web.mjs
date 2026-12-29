@@ -60,9 +60,11 @@ for (const id of ['v8-race', 'v8-flat-race', 'v12-race']) {
   const [without, with_] = [0, 1].map((afterfire) => { const r = describe({ base: id, afterfire }); r.levels = cars[id].levels; const p = new Player(module, RATE, pack(r, RATE), 1); p.command('start'); run(p, 3); return run(p, 10).peak })
   assert.ok(with_ < 1.3 * without, `${id} bangs at idle, ${with_} against ${without}`)
 }
-// A whole record saved before backfire existed still works.
-const old = structuredClone(cars.v8); for (const n of Object.keys(old.engine)) if (n.startsWith('afterfire')) delete old.engine[n]
-assert.deepEqual(pack(describe(old), RATE).spec, pack(describe('v8'), RATE).spec)
+// A whole record saved before backfire and turbos existed still works, and sounds the same: only sizes of the turbo it lacks differ.
+const old = structuredClone(cars.v8); for (const n of Object.keys(old.engine)) if (/^(afterfire|charger|boost|wheelMm|chargeL|relief|whistle)/.test(n)) delete old.engine[n]
+assert.equal(describe(old).engine.charger, 0)
+const [now, then] = [cars.v8, old].map((car) => { const p = new Player(module, RATE, pack(describe(car), RATE), 1); p.command('start'); run(p, 2); return [...p.render(128)] })
+assert.deepEqual(then, now)
 // An engine without any torque is refused before it reaches the audio thread.
 await assert.rejects(check({ base: 'inline-6-race', valveNoise: 2 }), /do not make an engine that runs/)
 // Own dimensions, and mistakes answered with a fix.

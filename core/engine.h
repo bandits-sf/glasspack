@@ -14,11 +14,11 @@ extern "C" {
 typedef struct Engine Engine;
 enum { ENGINE_EXHAUST = 1, ENGINE_INTAKE = 2, ENGINE_BLOCK = 4, ENGINE_AIR = 8, ENGINE_ALL = 15 }; // parts, for mask
 enum { ENGINE_OUTSIDE, ENGINE_INSIDE, ENGINE_TUNNEL };                                              // places
-enum { ENGINE_LEVELS = 5 }; // gain of exhaust, intake, block and air, then peak torque in N m
+enum { ENGINE_LEVELS = 6 }; // gain of exhaust, intake, block and air, then peak torque in N m, and that without a charger
 
 // Spec: version, cylinder count, the fields below in order, then one row per cylinder in firing order.
 // Each entry: name, unit, lowest, highest, what it does. Tools read these two lists as text.
-#define ENGINE_VERSION 2
+#define ENGINE_VERSION 3
 // clang-format off
 #define ENGINE_FIELDS(F) \
 F(litres, "L", .2, 12, "Swept volume. More gas per firing: deeper and stronger pulses, more torque.") \
@@ -68,8 +68,8 @@ F(throttleMm, "mm", 25, 150, "Throttle bore, or one bore of the same area. Limit
 F(bypassMm2, "mm2", 0, 400, "Air leak past the closed throttle. Sets idle charge and overrun sound.") \
 F(ductM, "m", .05, 1.5, "Pipe from throttle to airbox.") \
 F(ductMm, "mm", 30, 160, "Bore of that pipe.") \
-F(airboxL, "L", .5, 30, "Airbox volume. Larger gives a deeper, quieter induction note.") \
-F(snorkelM, "m", .05, 1.5, "Inlet pipe of the airbox. With the box volume it sets the induction roar.") \
+F(airboxL, "L", .5, 30, "Airbox volume. Larger gives a deeper, quieter induction note. A turbo or supercharger has an open filter instead.") \
+F(snorkelM, "m", .05, 1.5, "Inlet pipe of the airbox. With the box volume it sets the induction roar. With a turbo or supercharger it leads there, and longer gives the rush a deeper note.") \
 F(snorkelMm, "mm", 30, 200, "Bore of the inlet pipe. Wider is louder and higher.") \
 F(frictionBar, "bar", .1, 2, "Friction at low speed as mean pressure. Sets the charge needed to idle.") \
 F(frictionSpeed, "bar per m/s", 0, .2, "Growth of friction with piston speed.") \
@@ -87,7 +87,15 @@ F(micSpread, "0..1", 0, 1, "Outside microphones: 0 side by side behind the right
 F(afterfire, "ratio", 0, 2, "Backfire when the driver lets go of the gas at high revs. 0 is none, 1 plenty. Less is quieter and rarer. Needs a crackle, see car.h.") \
 F(afterfireMs, "ms", 1.5, 12, "How long a large explosion burns. Longer is a tear, shorter a snap.") \
 F(afterfireHz, "Hz", 500, 3000, "Brightness of the crack.") \
-F(afterfireRing, "ratio", 0, 2, "How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts.")
+F(afterfireRing, "ratio", 0, 2, "How strongly the exhaust hums after each explosion. Its mufflers and pipes set the note and how long it lasts.") \
+F(charger, "kind", 0, 3, "0 is none. 1 is a turbo: it comes in late, whistles and softens the exhaust. 2 is a centrifugal supercharger: it whistles with the revs and pulls hardest at the top. 3 is a Roots supercharger: it whines and pulls from low revs.") \
+F(boostBar, "bar", .1, 2.5, "Boost of the turbo or supercharger at full load, for a centrifugal one at the redline. More is stronger, and louder when it lets go. A small wheel or small rotors may not reach it.") \
+F(wheelMm, "mm", 30, 120, "Diameter of the turbo wheel, or of the wheel or rotors of a supercharger. Larger sings lower. A larger turbo is slower to spin up and flutters more easily.") \
+F(chargeL, "L", 1, 40, "Volume of the pipes and cooler between turbo or supercharger and throttle. Larger flutters slower and builds boost later.") \
+F(reliefMm, "mm", 0, 80, "Blowoff valve bore. It lets the turbo pressure out when the throttle shuts. Small ones flutter first, 0 is no valve and flutters most. A Roots supercharger has a valve of its own instead.") \
+F(reliefVent, "0..1", 0, 1, "Where the turbo's blowoff valve leads: 0 back into the intake, quieter, 1 into the open. Not for a Roots supercharger.") \
+F(whistle, "ratio", 0, 3, "Loudness of the whistle of a turbo, or the whine of a supercharger.") \
+F(boostNoise, "ratio", 0, 3, "Loudness of the air in a turbo or supercharger: rush, blowoff and flutter.")
 #define ENGINE_ROWS(F) \
 F(angle, "deg", 0, 719.9, "Firing angle. The spacing sets the beat.") \
 F(side, "0 A, 1 B", 0, 1, "Which collector the header joins.") \
@@ -134,6 +142,9 @@ ENGINE_API float engine_burst(Engine *); // strongest exhaust burst since the la
 // through exhaust valves, 6 in through intake valves, 7 lost to walls. 8 fresh gas trapped in kg, 13 charges
 // trapped. Side A: 9 gas and 10 wall temperature in K, 14 speed at the tip in m/s. 11 unburnt fuel in the pipes in
 // J. 15 throttle plate. 16..20 largest value of exhaust A, exhaust B, intake, block, air. 21 gain of the level control.
+// Turbo or supercharger: 22 its speed, of a turbo as a share of the one that makes full boost. A belt ties the others to
+// the crank: at the redline a Roots one is at 1 and a centrifugal one at 1.1, whatever boost they make. 23 pressure before
+// the throttle in Pa above ambient, 24 its drag on the crank in N m.
 ENGINE_API const float *engine_probe(Engine *);
 #ifdef __cplusplus
 }

@@ -1,7 +1,7 @@
 // Turns the description of an engine into the number lists that the core takes, and says plainly what is wrong with it.
 import { cars, fields } from './data.js'
-const VERSIONS = { spec: 2, data: 1 } // of the lists in core/engine.h and core/car.h
-const LEVELS = ['exhaust', 'intake', 'block', 'air', 'torque']
+const VERSIONS = { spec: 3, data: 1 } // of the lists in core/engine.h and core/car.h
+const LEVELS = ['exhaust', 'intake', 'block', 'air', 'torque', 'unboosted']
 const close = (name, names) => {
   const far = (a, b) => { // letters to change
     let row = [...b].map((_, i) => i + 1)
@@ -23,8 +23,8 @@ function list(part, of, where) {
 export function describe(car) {
   if (typeof car === 'string') car = { base: car }
   if (!car || typeof car !== 'object') throw new TypeError('Name an engine, such as "v8", or pass { base: "v8", litres: 6.2 }.')
-  // A whole record. One saved before version 2 has no backfire.
-  if (car.engine && car.cylinders && car.driving) return { ...car, engine: { afterfire: 0, afterfireMs: 4, afterfireHz: 3000, afterfireRing: 1, ...car.engine } }
+  // A whole record. One saved before version 2 has no backfire, one before version 3 no turbo or supercharger.
+  if (car.engine && car.cylinders && car.driving) return { ...car, engine: { afterfire: 0, afterfireMs: 4, afterfireHz: 3000, afterfireRing: 1, charger: 0, boostBar: 0.8, wheelMm: 60, chargeL: 5, reliefMm: 30, reliefVent: 1, whistle: 1, boostNoise: 1, ...car.engine } }
   const { base = 'v8', cylinders, ...changes } = car, from = cars[base]
   if (!from) throw new RangeError(`There is no engine "${base}".${close(base, Object.keys(cars))} There are: ${Object.keys(cars).join(', ')}.`)
   const record = { ...from, engine: { ...from.engine }, driving: { ...from.driving }, cylinders: cylinders ?? from.cylinders }
@@ -52,7 +52,7 @@ export function pack(record, rate) {
   return {
     spec: Float32Array.from([VERSIONS.spec, cylinders.length, ...list(engine, fields.engine, ''), ...cylinders.flatMap((c, i) => list(c, fields.cylinder, `cylinders[${i}].`))]),
     data: Float64Array.from([VERSIONS.data, ...list(driving, fields.driving, '')]),
-    levels: levels?.[rate] ? Float32Array.from(LEVELS, (n) => levels[rate][n]) : null,
-    idle: engine.idleRpm, redline: engine.redlineRpm, feel: driving,
+    levels: levels?.[rate] ? Float32Array.from(LEVELS, (n) => levels[rate][n] ?? levels[rate].torque) : null,
+    idle: engine.idleRpm, redline: engine.redlineRpm, feel: driving, charged: engine.charger >= 0.5,
   }
 }

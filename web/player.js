@@ -20,13 +20,13 @@ export class Player {
     const { buffer } = this.e.memory
     new Float32Array(buffer, this.specAt, plan.spec.length).set(plan.spec)
     new Float64Array(buffer, this.dataAt, plan.data.length).set(plan.data)
-    if (plan.levels) new Float32Array(buffer, this.levelsAt, 5).set(plan.levels)
+    if (plan.levels) new Float32Array(buffer, this.levelsAt, 6).set(plan.levels)
   }
   // How loud each part of a new engine is, and its peak torque. Slow, so never on the audio thread.
   measure(plan) {
     this.put(plan)
     if (!this.e.engine_measure(this.engineAt, this.rate, this.specAt, plan.spec.length, this.levelsAt)) throw new Error('These dimensions do not make an engine that runs.')
-    const levels = new Float32Array(this.e.memory.buffer, this.levelsAt, 5).slice()
+    const levels = new Float32Array(this.e.memory.buffer, this.levelsAt, 6).slice()
     if (!(levels[4] > 0)) throw new Error('These dimensions do not make an engine that runs. It has no torque.')
     return levels
   }
@@ -71,7 +71,7 @@ export class Player {
   // From here on the game moves the car. The engine runs alone, without the car around it.
   takeOver() {
     this.own ||= this.e.engine_create(this.engineAt, this.rate, this.seed, this.specAt, this.plan.spec.length, this.levelsAt)
-    this.mode = 'follow'; this.gain = 0; this.rpm = 0; this.cut = 0; this.coast = 0; this.worked = 0; this.beat = 0; this.age = 0; this.air = 0.02
+    this.mode = 'follow'; this.gain = 0; this.rpm = 0; this.cut = -1; this.coast = 0; this.worked = 0; this.beat = 0; this.age = 0; this.air = 0.02
     this.listen()
   }
   // What physics code usually leaves out: smooth speed between frames, idle air, limiter, fuel cut, shift cut, crackle.
@@ -97,6 +97,7 @@ export class Player {
       gas = Math.max(gas, this.air)
     }
     if ((this.cut -= dt) > 0) spark = 0
+    if (plan.charged && this.cut > -0.12) gas = 0 // a turbo or supercharger needs a longer lift to let go
     this.firing = +(spark > 0.5 && fuel > 0)
     e.engine_cut(own, share, wet)
     e.engine_road(own, Math.min(199, Math.abs(game.speed)), game.gear, gas > 0.05 ? gas * 0.8 : -0.3)

@@ -3,6 +3,7 @@
 #pragma once
 #include "pipes.h"
 #include "spec.h"
+#include "charger.h"
 namespace {
 constexpr float outside = 300, manifold = 312; // K
 constexpr float mixtureHeat = 2.7e6f;          // J per kg of stoichiometric petrol mixture that burns
@@ -50,7 +51,7 @@ struct Halver {
 // Everything starts from zeros. Call shape(), then start() or measure().
 struct Source {
     // Readings.
-    float torque, peak, phase, probe[24]; // probe: see engine_probe
+    float torque, peak, phase, probe[25]; // probe: see engine_probe
 
     // Set by shape(), start() and rest(), then constant.
     float rate, dt, f[FieldCount], row[MaxCylinders][RowCount], tap[Taps];
@@ -67,7 +68,10 @@ struct Source {
     Pipe<HotLine<1024>> second[2], mid[2], link[2], tail[2];
     Pipe<HotLine<512>> boxA[2], boxB[2];
     Pipe<FixedLine<512>> duct, snorkel;
-    Halver out[5];
+    Halver out[7];
+    Charger blower;
+    bool charged, turbine; // it has a charger of any kind, and one in the exhaust
+    float flueT[2], flueGlide[2]; // temperature that the pipes have now, and its change per step
     Ring rings[5];
     Noise noise;
     int now, frames, trapped, dropped;
@@ -137,6 +141,8 @@ struct Source {
         exitDrag = (1 + 20 * f[tailM] / f[tailMm]) * R * 650 / (2 * P0 * pipeArea[5] * pipeArea[5]);
         headerDrag = R * 900 / (2 * P0 * pipeArea[0] * pipeArea[0]);
         tuneHum();
+        charged = f[charger] >= .5f, turbine = charged && f[charger] < 1.5f;
+        if (charged) blower.setup(dt, f);
         runnerDrag = R * manifold / (2 * P0 * bore(f[runnerMm]) * bore(f[runnerMm]));
         sharp = .87f / P0 * f[steepening];
         for (int i = 0; i < Taps; i++) { // windowed sinc, half band
@@ -201,13 +207,14 @@ struct Source {
         }
         hose(.25f);
         snorkel.tune(f[snorkelM], sound(outside), bore(f[snorkelMm]), rate);
-        snorkel.wear(.05f, .06f);
+        snorkel.wear(charged ? .6f : .05f, .06f); // treble does not ring in the soft hose of a charger
         const float hz[] = {f[blockHz], f[blockHz] * 1.62f, f[blockHz] * 2.31f, f[coverHz], f[coverHz] * 1.57f};
         const float q[] = {9, 11, 12, 7, 8};
         for (int i = 0; i < 5; i++) {
             const float x = pi * clamp(hz[i], 100, 15000) / rate;
             rings[i].set(sine(x) / sine(pi / 2 - x), q[i]);
         }
+        for (int b = 0; b < 2; b++) flueT[b] = .6f * gasT[b] + .4f * wallT[b];
         warm();
     }
     // The flexible duct soaks up treble. That filter also delays the wave, so the pipe is cut shorter by as
@@ -220,7 +227,7 @@ struct Source {
     // Sound speeds follow the gas temperature, block by block.
     void warm() {
         for (int b = 0; b < 2; b++) {
-            float hot = .6f * gasT[b] + .4f * wallT[b], c[6];
+            float hot = flueT[b], c[6];
             for (int i = 0; i < 6; i++) c[i] = sound(outside + (hot - outside) * keep[i]);
             for (int i = 0; i < count; i++)
                 if (cyl[i].bank == b) cyl[i].header.tune(row[i][headerM], c[0], pipeArea[0], rate);
@@ -269,8 +276,13 @@ struct Source {
             }
             wallT[b] -= (wallT[b] - outside) * step * .12f;
             outMass[b] = outHeat[b] = 0;
+            // A charger presses so much gas through the exhaust that the steps from block to block are heard when it cools
+            // fast: a ping of 1500 Hz at each shift. With one, the pipes glide to the new temperature in advance().
+            const float hot = .6f * gasT[b] + .4f * wallT[b];
+            if (charged) flueGlide[b] = (hot - flueT[b]) / frames;
+            else flueT[b] = hot;
         }
-        warm();
+        if (!charged) warm();
     }
     void frame(Signals &s) {
         for (int i = 0; i < 2; i++) advance();
@@ -279,6 +291,8 @@ struct Source {
         s.intake = gain[1] * out[2].get(now - 1, tap);
         s.block = gain[2] * out[3].get(now - 1, tap);
         s.air = gain[3] * out[4].get(now - 1, tap);
+        s.boost = charged ? out[5].get(now - 1, tap) : 0;
+        s.valve = charged ? out[6].get(now - 1, tap) : 0;
         const float all[] = {s.exhaust[0], s.exhaust[1], s.intake, s.block, s.air};
         for (int i = 0; i < 5; i++)
             if (absolute(all[i]) > probe[16 + i]) probe[16 + i] = absolute(all[i]);
@@ -292,6 +306,7 @@ struct Source {
         probe[9] = gasT[0], probe[10] = wallT[0], probe[11] = rich[0] + rich[1], probe[12] = cyl[0].residual;
         probe[14] = gust[0], probe[15] = plate;
         probe[13] = float(trapped);
+        probe[22] = blower.spin, probe[23] = blower.pressure, probe[24] = blower.drag;
     }
     float secondCams() const {
         int n = 0;
@@ -323,7 +338,7 @@ struct Source {
 
     // Everything about the coming burn is decided when the intake valve shuts.
     void prepare(Cylinder &c) {
-        float dense = clamp(c.gas.mass / (1.177f * swept), .05f, 1.5f);
+        float dense = clamp(c.gas.mass / (1.177f * swept), .05f, charged ? 4 : 1.5f);
         float burnt = clamp(1 - c.gas.fresh / c.gas.mass, 0, 1);
         part[5] += c.gas.fresh, trapped++;
         c.residual = burnt;
@@ -419,6 +434,10 @@ struct Source {
         speed += slope;
         plate += (plateGoal - plate) * .002f;
         now++;
+        if (charged && now % 4 == 0) { // too fast to hear
+            for (int b = 0; b < 2; b++) flueT[b] += 4 * flueGlide[b];
+            warm();
+        }
         float push[2] = {0, 0}, admit[2] = {1 / second[0].flow, 1 / second[1].flow};
         float suck = 0, ports = 0, force[3] = {0, 0, 0}, moment = 0;
         for (int i = 0; i < count; i++) cylinder(cyl[i], i, turn, push, admit, suck, ports, force, moment);
@@ -431,6 +450,7 @@ struct Source {
         sharpNoise = n - sharpLow;
         exhaust(push, admit);
         intake(suck, ports);
+        if (charged) sum -= blower.drag, blower.pull(moment);
         const float ring = rings[0].tick(force[0]) + .8f * rings[1].tick(force[1]) + .7f * rings[2].tick(force[2]) +
                            .5f * rings[3].tick(force[1] + .4f * force[2]) + .4f * rings[4].tick(force[0] - force[2]);
         // The gain comes back out, so the hiss is as loud against every engine.
@@ -605,9 +625,16 @@ struct Source {
         force[0] += hit * along, force[1] += hit * (2 * along * along - 1), force[2] += hit;
     }
 
+    // Wave into the pipe behind the join, from the pressure p at the join. A turbine stands in between.
+    float enter(int b, float p, float resist) {
+        if (!turbine) return p - mid[b].b;
+        const float q = (p - 2 * mid[b].b + blower.ease(b)) / (mid[b].flow + resist);
+        blower.push(b, q, p, portT[b]);
+        return mid[b].b + mid[b].flow * q;
+    }
     void exhaust(const float *push, const float *admit) {
         const bool merge = f[join] == 2;
-        float node[2], heavy[2], own[2];
+        float node[2], heavy[2], own[2], resist[2] = {0, 0}, ease[2] = {0, 0};
         for (int b = 0; b < 2; b++) {
             second[b].read(now, sharp);
             if (!merge || b == 0) mid[b].read(now, sharp);
@@ -637,13 +664,14 @@ struct Source {
             net[b] += (leaving - net[b]) * .0003f, swing[b] += (absolute(leaving) - swing[b]) * .0003f;
             slosh[b] = above * (1 - clamp(4 * absolute(net[b]) / (swing[b] + 1e-6f), 0, 1));
             second[b].forth.put(now, p - second[b].b + 4 * (1 + (f[meetNoise] - 1) * above) * (1 - slosh[b]) * f[valveNoise] * eddy[b] * headerDrag * leaving * absolute(leaving));
-            rich[b] -= rich[b] * clamp(leaving, 0, 1) * dt * 250;
+            rich[b] -= (rich[b] - trace) * clamp(leaving, 0, 1) * dt * 250;
             // Gas swinging from one side into the other has to turn round in the merge. Without that loss it rings,
             // and the wave steepens into a buzz.
             heavy[b] = 1 / (second[b].flow + (merge && turned[b] < 0 ? slosh[b] * turnDrag * -turned[b] : 0));
             node[b] = 2 * second[b].a * heavy[b];
             own[b] = heavy[b];
-            if (!merge || b == 0) node[b] += 2 * mid[b].b / mid[b].flow, heavy[b] += 1 / mid[b].flow;
+            if (turbine) resist[b] = blower.resist(b, portT[b]), ease[b] = blower.ease(b);
+            if (!merge || b == 0) node[b] += (2 * mid[b].b - ease[b]) / (mid[b].flow + resist[b]), heavy[b] += 1 / (mid[b].flow + resist[b]);
         }
         if (merge) {
             float p = (node[0] + node[1]) / (heavy[0] + heavy[1]);
@@ -651,7 +679,7 @@ struct Source {
                 turned[b] = (2 * second[b].a - p) * own[b];
                 second[b].back.put(now, second[b].a - second[b].flow * turned[b]);
             }
-            mid[0].forth.put(now, p - mid[0].b);
+            mid[0].forth.put(now, enter(0, p, resist[0]));
         } else {
             float pa = node[0] / heavy[0], pb = node[1] / heavy[1];
             if (f[join] == 1) { // the gas in the cross pipe has mass: slow swings pass, fast ones do not
@@ -659,8 +687,8 @@ struct Source {
                 cross = (cross + h * (pa - pb)) / (1 + h * (1 / heavy[0] + 1 / heavy[1] + crossDrag * absolute(cross)));
                 pa -= cross / heavy[0], pb += cross / heavy[1];
             }
-            second[0].back.put(now, pa - second[0].a), mid[0].forth.put(now, pa - mid[0].b);
-            second[1].back.put(now, pb - second[1].a), mid[1].forth.put(now, pb - mid[1].b);
+            second[0].back.put(now, pa - second[0].a), mid[0].forth.put(now, enter(0, pa, resist[0]));
+            second[1].back.put(now, pb - second[1].a), mid[1].forth.put(now, enter(1, pb, resist[1]));
         }
         float air = 0, boom = 0;
         if (f[afterfire] > 0) calm -= dt, boom = explosions() / gain[0];
@@ -726,14 +754,27 @@ struct Source {
             c.lastIn = (2 * c.runner.a - plenum) * c.easeIn;
             c.runner.back.put(now, c.runner.a - runnerFlow * c.lastIn);
         }
-        const float kb = dt * 1.4f * R * outside / (f[airboxL] * .001f);
-        airbox = (airbox + kb * 2 * (duct.a / duct.flow + snorkel.b / snorkel.flow)) /
-                 (1 + kb * (1 / duct.flow + 1 / snorkel.flow));
-        duct.back.put(now, airbox - duct.a);
-        snorkel.forth.put(now, airbox - snorkel.b);
+        if (charged) {
+            // The inlet pipe leads straight from the wheel to an open filter, without an airbox. Wheel and filter each soak
+            // up part of a wave, or the pipe would ring like a flute.
+            duct.back.put(now, blower.breathe(speed, plenum, duct.a, duct.flow) - duct.a);
+            snorkel.forth.put(now, .7f * snorkel.b + snorkel.flow * blower.voice);
+        } else {
+            const float kb = dt * 1.4f * R * outside / (f[airboxL] * .001f);
+            airbox = (airbox + kb * 2 * (duct.a / duct.flow + snorkel.b / snorkel.flow)) /
+                     (1 + kb * (1 / duct.flow + 1 / snorkel.flow));
+            duct.back.put(now, airbox - duct.a);
+            snorkel.forth.put(now, airbox - snorkel.b);
+        }
         mouth += (snorkel.a - mouth) * clamp(347 / (f[snorkelMm] * .0005f) * dt, 0, .9f);
-        snorkel.back.put(now, -mouth);
-        out[2].put(now, snorkel.a - mouth);
+        snorkel.back.put(now, charged ? -.8f * mouth : -mouth);
+        if (charged) {
+            // The valve of a Roots charger leads back to the inlet, so it is heard from there.
+            const float vented = blower.vented();
+            const bool apart = blower.kind != Roots;
+            out[5].put(now, 65 * (snorkel.a - mouth) / (snorkel.flow * blower.scale) + (apart ? 0 : vented));
+            out[6].put(now, apart ? vented : 0);
+        } else out[2].put(now, snorkel.a - mouth);
     }
 
     // Runs the engine warm at full throttle once to find its peak torque and the size of each signal.
@@ -743,6 +784,7 @@ struct Source {
         noise.seed = 1234567;
         rest();
         hose(.05f); // a nearly rigid duct, or the loss would turn up all that it does not take
+        if (charged) blower.warm(); // spinning up would take longer than the whole measurement
         const float at[] = {.7f, .56f, .84f};
         double power[4] = {0, 0, 0, 0};
         int total = 0;

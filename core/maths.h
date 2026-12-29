@@ -2,6 +2,7 @@
 #pragma once
 namespace {
 constexpr float pi = 3.14159265f;
+constexpr float trace = 1e-12f; // what fades goes to this, not to 0, which keeps it out of slow denormal numbers
 
 inline float absolute(float x) { return __builtin_fabsf(x); }
 inline float clamp(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
@@ -68,6 +69,6 @@ struct Ring { // resonance, unity at its centre
 };
 // What the engine hands to the listener. Each has RMS near 1 at full load and 70% of redline.
 struct Signals {
-    float exhaust[2], intake, block, air;
+    float exhaust[2], intake, block, air, boost, valve; // valve: the blowoff valve, apart from the rest of the boost
 };
 } // namespace

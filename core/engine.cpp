@@ -23,6 +23,14 @@ int engine_measure(void *memory, float rate, const float *spec, int count, float
     auto e = levels ? clean(memory, rate, spec, count) : nullptr;
     if (!e) return 0;
     e->source.measure(levels);
+    levels[5] = levels[4];
+    if (e->source.charged) { // once more without the charger, for the weight of the car
+        float bare[2 + FieldCount + MaxCylinders * RowCount], found[ENGINE_LEVELS];
+        for (int i = 0; i < count; i++) bare[i] = spec[i];
+        bare[2 + charger] = 0;
+        clean(memory, rate, bare, count)->source.measure(found);
+        levels[5] = found[4];
+    }
     return 1;
 }
 Engine *engine_create(void *memory, float rate, unsigned seed, const float *spec, int count, const float *levels) {
@@ -33,7 +41,7 @@ Engine *engine_create(void *memory, float rate, unsigned seed, const float *spec
     auto e = clean(memory, rate, spec, count);
     if (!e) return nullptr;
     e->source.start(seed, levels);
-    e->space.setup(rate, e->source.f[micSpread]);
+    e->space.setup(rate, e->source.f[micSpread], e->source.charged ? e->source.blower.kind : NoCharger);
     return e;
 }
 int engine_render(Engine *e, float *out, int frames, int channels, float rpm, float throttle, float spark, float fuel) {

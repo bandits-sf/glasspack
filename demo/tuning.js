@@ -26,6 +26,14 @@ export const controls = [
   { id: 'tailM', tab: 'exhaust', name: 'Tailpipe length', unit: 'm', low: 0.1, high: 3, step: 0.05 },
   { id: 'tailMm', tab: 'exhaust', name: 'Tailpipe width', unit: 'mm', low: 30, high: 130, step: 1 },
   { id: 'join', tab: 'exhaust', name: 'Where the two sides meet', options: ['Never', 'Cross pipe', 'One pipe'] },
+  { id: 'charger', tab: 'boost', name: 'Type', options: ['None', 'Turbo', 'Centrifugal', 'Roots'], note: 'A turbo comes in late, whistles and softens the exhaust. A centrifugal supercharger whistles with the revs and pulls hardest at the top. A Roots supercharger whines and pulls from low revs.' },
+  { id: 'boostBar', tab: 'boost', kinds: [1, 2, 3], name: 'Boost', unit: 'bar', low: 0.1, high: 2.5, step: 0.05, note: 'More is stronger, and louder when it lets go.' },
+  { id: 'wheelMm', tab: 'boost', kinds: [1, 2, 3], name: 'Wheel size', unit: 'mm', low: 30, high: 120, step: 1, ends: ['High note', 'Low note'], note: 'A larger turbo also takes longer to spin up.' },
+  { id: 'reliefMm', tab: 'boost', kinds: [1, 2], name: 'Blowoff valve', unit: 'mm', low: 0, high: 80, step: 1, ends: ['Flutter', 'Clean release'], note: '0 is no valve.' },
+  { id: 'reliefVent', tab: 'boost', kinds: [1, 2], name: 'Valve outlet', unit: '', low: 0, high: 1, step: 0.05, ends: ['Into the intake', 'Into the open'] },
+  { id: 'chargeL', tab: 'boost', kinds: [1, 2, 3], name: 'Pipe volume', unit: 'L', low: 1, high: 40, step: 0.5, note: 'Between charger and throttle. Larger builds boost later and flutters slower.' },
+  { id: 'whistle', tab: 'boost', kinds: [1, 2, 3], name: 'Whistle and whine', unit: '×', low: 0, high: 3, step: 0.05 },
+  { id: 'boostNoise', tab: 'boost', kinds: [1, 2, 3], name: 'Air noise', unit: '×', low: 0, high: 3, step: 0.05, note: 'Rush, blowoff and flutter.' },
   { id: 'backfire', tab: 'backfire', name: 'Amount', unit: '%', low: 0, high: 200, step: 5, ends: ['None', 'Violent'], note: 'When you let go of the gas at high revs. Less is quieter and rarer.' },
   { id: 'crack', tab: 'backfire', name: 'Crack', unit: 'ms', low: 1.5, high: 12, step: 0.1, ends: ['Snap', 'Tear'], note: 'How long each explosion burns.' },
   { id: 'bright', tab: 'backfire', name: 'Spark', unit: 'Hz', low: 500, high: 3000, step: 50, ends: ['Dull', 'Bright'] },
@@ -34,9 +42,18 @@ export const controls = [
   { id: 'final', tab: 'gears', name: 'Final drive', unit: ': 1', low: 1.5, high: 9, step: 0.05, ends: ['Long gears', 'Short gears'] },
   { id: 'weight', tab: 'gears', name: 'Car weight', unit: '%', low: 30, high: 300, step: 5, ends: ['Light', 'Heavy'], note: '100% is the car as it is.' },
 ]
-const byId = Object.fromEntries(controls.map((c) => [c.id, c]))
+const byId = Object.fromEntries(controls.map((c) => [c.id, c])), boost = controls.filter((c) => c.tab === 'boost').map((c) => c.id)
+// Ready-made chargers. size, whistle and boostNoise are against those that fit the engine. What they leave out stays as it is there.
+export const presets = [
+  { name: 'Street turbo', size: 0.9, set: { charger: 1, boostBar: 0.6, reliefVent: 0.2, whistle: 0.6, boostNoise: 0.35 } },
+  { name: 'Big turbo', size: 1.3, set: { charger: 1, boostBar: 1.4 } },
+  { name: 'Flutter', size: 1, set: { charger: 1, boostBar: 1.2, reliefMm: 0 } },
+  { name: 'Whistler', size: 1, set: { charger: 2, boostBar: 0.9, whistle: 1.5 } },
+  { name: 'Street Roots', size: 1, set: { charger: 3, boostBar: 0.5 } },
+  { name: 'Loud Roots', size: 1.2, set: { charger: 3, boostBar: 1.2, whistle: 1.5 } },
+]
 // Dimensions that a control above already sets by itself, or that only the gear list may set.
-const taken = new Set(['litres', 'redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'crankInertia', 'steepening', 'tailM', 'tailMm', 'join', 'topSpeed', 'pull', 'gears', 'afterfire', 'afterfireMs', 'afterfireHz', 'afterfireRing', 'crackleSeconds'])
+const taken = new Set([...boost, 'litres', 'redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'crankInertia', 'steepening', 'tailM', 'tailMm', 'join', 'topSpeed', 'pull', 'gears', 'afterfire', 'afterfireMs', 'afterfireHz', 'afterfireRing', 'crackleSeconds'])
 export const dimensions = [...fields.engine, ...fields.driving].filter((f) => !taken.has(f.name) && !/^gear\d$/.test(f.name))
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length
@@ -53,15 +70,17 @@ export function start(base) {
     litres: e.litres, redlineRpm: e.redlineRpm, idleRpm: e.idleRpm, overlap: e.evcDeg - e.ivoDeg, compression: e.compression, boreStroke: e.boreStroke, flywheel: d.crankInertia,
     muffler: (100 * e.boxALoss) / 0.95, steepening: e.steepening, headers: 100 * middle, uneven: (100 * Math.max(...runs.map((r) => Math.abs(r - middle)))) / middle,
     tailM: e.tailM, tailMm: e.tailMm, join: e.join, backfire: 100 * e.afterfire, crack: e.afterfireMs, bright: e.afterfireHz, ring: 100 * e.afterfireRing, lasts: d.crackleSeconds || 1.8,
-    final: (e.redlineRpm * TYRE) / 60 / d.topSpeed / d[`gear${d.gears}`], weight: 100, gears: gearsOf(d),
+    final: (e.redlineRpm * TYRE) / 60 / d.topSpeed / d[`gear${d.gears}`], weight: 100, gears: gearsOf(d), ...Object.fromEntries(boost.map((id) => [id, e[id]])),
   }
   starts.set(base, v)
   return v
 }
 export const plain = (base) => ({ base, name: '', set: {}, raw: {} })
-export const changed = (design) => Object.keys(design.set).length + Object.keys(design.raw).length > 0
-// A larger engine comes with a wider tailpipe and a heavier flywheel, unless those are set too. As in toCar().
-const grown = { tailMm: ['tailMm', Math.sqrt], flywheel: ['crankInertia', (k) => k] }
+// Settings that count. Those of a charger do not while there is none, but the panel keeps them in case it comes back.
+const live = (design) => (value(design, 'charger') ? design.set : Object.fromEntries(Object.entries(design.set).filter(([id]) => !boost.includes(id) || (id === 'charger' && start(design.base).charger))))
+export const changed = (design) => Object.keys(live(design)).length + Object.keys(design.raw).length > 0
+// A larger engine comes with a wider tailpipe, a heavier flywheel and a larger charger, unless those are set too. As in toCar().
+const grown = { tailMm: ['tailMm', Math.sqrt], flywheel: ['crankInertia', (k) => k], wheelMm: ['wheelMm', Math.sqrt], reliefMm: ['reliefMm', Math.sqrt], chargeL: ['chargeL', (k) => k] }
 // Where a control stands while nobody has moved it.
 export function natural(design, id) {
   const v = start(design.base)[id]
@@ -70,6 +89,13 @@ export function natural(design, id) {
   return tidy(clamp(v * by(design.set.litres / start(design.base).litres), limits[name].low, limits[name].high))
 }
 export const value = (design, id) => design.set[id] ?? natural(design, id)
+// The settings of a design once it has this preset. It replaces all of the charger and nothing else.
+export function withPreset(design, { size, set }) {
+  const next = Object.fromEntries(Object.entries(design.set).filter(([id]) => !boost.includes(id)))
+  if (size !== 1) next.wheelMm = Math.round(clamp(size * natural(design, 'wheelMm'), byId.wheelMm.low, byId.wheelMm.high))
+  for (const id of ['whistle', 'boostNoise']) if (id in set) next[id] = tidy(set[id] * natural(design, id))
+  return { ...set, ...next }
+}
 // Range of a control. An engine outside the usual range widens it.
 // The final drive stops where the car would pass the highest top speed there is.
 export const range = (design, id) => {
@@ -90,15 +116,15 @@ function pattern(base) {
 
 // The changes to the base engine, in the form that createEngine() takes: { base, litres, ..., cylinders }.
 export function toCar(design) {
-  const { base, set, raw } = design, { engine: e, driving: d, cylinders } = cars[base], v = { ...start(base), ...set }, to = {}, moved = (id) => id in set
+  const { base, raw } = design, set = live(design), { engine: e, driving: d, cylinders } = cars[base], v = { ...start(base), ...set }, to = {}, moved = (id) => id in set
   if (moved('litres')) {
     const k = v.litres / e.litres
     const grow = (names, by) => { for (const n of names) to[n] = (e[n] ?? d[n]) * by }
     grow(['evMm', 'ivMm', 'evLiftMm', 'ivLiftMm', 'evLift2Mm', 'ivLift2Mm'], Math.cbrt(k))
-    grow(['headerMm', 'secondaryMm', 'crossMm', 'midMm', 'tailMm', 'runnerMm', 'throttleMm', 'ductMm', 'snorkelMm'], Math.sqrt(k))
-    grow(['litres', 'plenumL', 'airboxL', 'bypassMm2', 'crankInertia'], k)
+    grow(['headerMm', 'secondaryMm', 'crossMm', 'midMm', 'tailMm', 'runnerMm', 'throttleMm', 'ductMm', 'snorkelMm', 'wheelMm', 'reliefMm'], Math.sqrt(k))
+    grow(['litres', 'plenumL', 'airboxL', 'bypassMm2', 'crankInertia', 'chargeL'], k)
   }
-  for (const id of ['redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'steepening', 'tailM', 'tailMm', 'join']) if (moved(id)) to[id] = v[id]
+  for (const id of ['redlineRpm', 'idleRpm', 'compression', 'boreStroke', 'steepening', 'tailM', 'tailMm', 'join', ...boost]) if (moved(id)) to[id] = v[id]
   if (moved('redlineRpm') && e.camRpm) to.camRpm = (e.camRpm * v.redlineRpm) / e.redlineRpm
   if (moved('flywheel')) to.crankInertia = v.flywheel
   if (moved('overlap')) { const by = (v.overlap - start(base).overlap) / 2; to.evcDeg = e.evcDeg + by; to.ivoDeg = e.ivoDeg - by }
@@ -141,10 +167,10 @@ export function withGears(list, count) {
 }
 
 // A link holds the base and what was changed, by name, after the #. So it never reaches a server.
-export function toLink({ base, name, set, raw }) {
-  const q = new URLSearchParams({ engine: base })
+export function toLink(design) {
+  const { base, name, raw } = design, q = new URLSearchParams({ engine: base })
   if (name) q.set('name', name)
-  for (const [id, v] of Object.entries(set)) q.set(id, Array.isArray(v) ? v.map(tidy).join('_') : tidy(v))
+  for (const [id, v] of Object.entries(live(design))) q.set(id, Array.isArray(v) ? v.map(tidy).join('_') : tidy(v))
   for (const [id, v] of Object.entries(raw)) q.set('.' + id, tidy(v))
   return q.toString()
 }
