@@ -1,4 +1,4 @@
-// The engines as the page shows them: nine layouts of three cars, colours, and where each cylinder stands in the drawing.
+// The engines as the page shows them: ten layouts of three cars, colours, and where each cylinder or rotor stands in the drawing.
 // The first car in each group is the general example. banks and slots are in firing order, slot 1 at the front.
 import { cars } from '../dist/glasspack.js'
 const alternate = (n) => Array.from({ length: n }, (_, i) => i % 2)
@@ -12,6 +12,7 @@ export const groups = [
   { id: 'v8-flat', name: 'Flat-plane V8', cars: ['v8-flat', 'v8-flat-tourer', 'v8-flat-race'], draw: 'V', banks: alternate(8), slots: [1, 1, 3, 3, 4, 4, 2, 2] },
   { id: 'v10', name: 'V10', cars: ['v10-sport', 'v10-highrev', 'v10-truck'], draw: 'V', banks: alternate(10), slots: [1, 3, 5, 2, 3, 5, 2, 4, 4, 1] },
   { id: 'v12', name: 'V12', cars: ['v12', 'v12-classic', 'v12-race'], draw: 'V', banks: alternate(12), slots: [1, 1, 5, 5, 3, 3, 6, 6, 2, 2, 4, 4] },
+  { id: 'rotary', name: 'Rotary', cars: ['rotary-2', 'rotary-2-race', 'rotary-4-race'], draw: 'Rotary', banks: [0, 0, 0, 0], slots: [1, 2, 3, 4] },
 ]
 // Page colour and ink.
 const colours = {
@@ -42,6 +43,9 @@ const colours = {
   'v12': ['#565664', '#ffffff'],
   'v12-classic': ['#cfcfd9', '#17171d'],
   'v12-race': ['#18181d', '#ffffff'],
+  'rotary-2': ['#d3e234', '#1c2000'],
+  'rotary-2-race': ['#5d6a08', '#ffffff'],
+  'rotary-4-race': ['#2c3303', '#ffffff'],
 }
 export const specs = Object.fromEntries(Object.values(cars).map((c) => [c.id, { ...c.engine, cylinders: c.cylinders }]))
 export const engines = groups.flatMap((g) => g.cars.map((id) => {

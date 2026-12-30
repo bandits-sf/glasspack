@@ -29,6 +29,7 @@ constexpr int LongestStart = 188;     // steps: LeadDegrees at 48 kHz for the sl
 constexpr double ColdSeconds = 1.2, ColdFuel = .6; // the first charges burn only in part, for this long
 constexpr double Overrun = .3;        // s off the pedal before the fuel stops
 constexpr double IdleAir = .001;      // first guess, as a share of the throttle's area
+constexpr double IdleNeed = .0063;    // mm2 per litre and rpm of idle that it takes at least, with the leak past the plate
 constexpr double AirNow = .002, AirPerSecond = .0015, AirTrend = .0015; // per unit of speed error, and of its trend
 constexpr double AirHeld = 2.5;       // times idle air, for a moment after coasting has emptied the manifold
 constexpr double PlateTurn = 1.396;   // rad from shut to open, 80 degrees
@@ -94,7 +95,7 @@ struct alignas(16) Car {
     Engine *engine;
     double f[CarFieldCount], litres, idle, redline, peak, dt; // peak torque, N m. dt: s per step
     double weight;                                            // kg
-    int cylinders, top;                                       // top: highest gear
+    int cylinders, cycle, top; // chambers that fire in a cycle, its length in degrees, highest gear
 
     // Driver and gearbox.
     Ignition ignition;
@@ -243,7 +244,7 @@ struct alignas(16) Car {
     }
     // First burns are uneven: some cylinders miss until the walls and the mixture settle.
     bool missed(bool starting) {
-        const int now = int(double(engine_angle(engine)) * cylinders / 720);
+        const int now = int(double(engine_angle(engine)) * cylinders / cycle);
         if (now != slot) {
             slot = now;
             miss = starting && lit > 0 && burns < cylinders && burns++ > 0 && startChance() > .55 + .4 * burns / cylinders;
@@ -323,13 +324,13 @@ struct alignas(16) Car {
     // Throttle and brake together, standing in first gear, hold the engine at a speed to move off with. The spark is cut
     // for at least two cycles, and decided at each firing.
     void holdLaunch() {
-        const double most = idle + .45 * (redline - idle), turn = rpm * 6 * dt, beat = 720. / cylinders;
+        const double most = idle + .45 * (redline - idle), turn = rpm * 6 * dt, beat = double(cycle) / cylinders;
         lid = late = 1, dropped = 0;
         hold -= turn;
         if ((sinceBeat += turn) <= beat) return;
         sinceBeat -= beat;
         chance(); // unused, but the original draws here
-        if (!limiter && rpm > most) limiter = true, hold = 1440;
+        if (!limiter && rpm > most) limiter = true, hold = 2 * cycle;
         // A large supercharger can stop the crank within those two cycles, so there the spark comes back sooner.
         else if (rpm < most * (hold < 0 ? .98 : charged ? .85 : 0)) limiter = false;
     }
@@ -511,7 +512,10 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     c->engine = engine;
     for (int i = 0; i < CarFieldCount; i++) c->f[i] = data[1 + i];
     const float *s = spec + 2;
-    c->litres = s[litres], c->idle = s[idleRpm], c->redline = s[redlineRpm], c->cylinders = int(spec[1]);
+    // A rotary takes in its litres in one turn, like a piston engine of twice the size.
+    c->litres = s[litres] * (s[rotary] >= .5f ? 2 : 1), c->idle = s[idleRpm], c->redline = s[redlineRpm];
+    const bool rotor = s[rotary] >= .5f;
+    c->cylinders = int(spec[1]) * (rotor ? Faces : 1), c->cycle = rotor ? 1080 : 720;
     c->explosive = s[afterfire] > 0, c->charged = s[charger] >= .5f;
     c->peak = levels[4], c->dt = Step / double(rate), c->top = int(c->f[gears]);
     // The car weighs what gives the first-gear pull asked for, less 17% for friction. A charger adds torque, not weight,
@@ -520,7 +524,11 @@ Car *car_create(void *memory, float rate, unsigned seed, const float *spec, int 
     c->weight = (plain * c->per(1)) / Rpm / c->f[pull] / .83;
     c->asked.mask = ENGINE_ALL, c->asked.automatic = c->firing = true, c->used = Step;
     c->clutch = c->lid = c->spark = c->feed = 1, c->hunt = FirstOpening, c->slot = -1;
-    c->rest = c->valve = c->plate = IdleAir;
+    // An engine that is large for its throttle would get too little to run at all, and so never learn how much it needs.
+    // Race ports take in exhaust at idle, and need more air to run in spite of it.
+    const double bore = .76 * s[throttleMm] * s[throttleMm]; // mm2 at full opening, as in core/source.h
+    const double need = IdleNeed * (rotor ? 1 + 9 * smaller(s[bridge], .1) : 1) * c->litres * c->idle;
+    c->rest = c->valve = c->plate = clamp((need - s[bypassMm2]) / bore, IdleAir, .02);
     // Engines do not share one sequence of chance. The numbers make seed 2749 that of the original.
     c->chance.seed = 1 + (seed - 2749) * 2654435761u;
     c->startChance.seed = c->chance.seed + unsigned(c->redline) + 7 * c->cylinders;

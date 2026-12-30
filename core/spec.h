@@ -3,6 +3,7 @@
 #include "engine.h"
 namespace {
 constexpr int MaxCylinders = 12;
+constexpr int Faces = 3; // chambers of a rotor
 #define ENGINE_NAME(name, unit, low, high, note) name,
 #define ENGINE_LOW(name, unit, low, high, note) float(low),
 #define ENGINE_HIGH(name, unit, low, high, note) float(high),
@@ -23,6 +24,7 @@ inline bool valid(const float *spec, int count) {
     if (!spec || count < 2 + FieldCount || spec[0] != ENGINE_VERSION) return false;
     if (!(spec[1] >= 1 && spec[1] <= MaxCylinders) || spec[1] != int(spec[1])) return false;
     const int cylinders = int(spec[1]);
+    if (spec[2 + rotary] >= .5f && cylinders * Faces > MaxCylinders) return false;
     if (count != 2 + FieldCount + cylinders * RowCount || !within(spec + 2, fieldLow, fieldHigh, FieldCount)) return false;
     for (int i = 0; i < cylinders; i++)
         if (!within(spec + 2 + FieldCount + i * RowCount, rowLow, rowHigh, RowCount)) return false;

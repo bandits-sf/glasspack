@@ -2,7 +2,7 @@
 // The "heard" lines were checked against rendered sound when they were written. Check them again after changing a car.
 import assert from 'node:assert/strict'
 import { engines as cars, groups, specs } from '../demo/cars.js'
-import { facts, compare, gaps, muffler, chamber, edge, halfway, order, overlap, pace, path, piston, second, sideGap, spread, steps, strokeOf } from '../demo/facts.js'
+import { facts, compare, gaps, muffler, chamber, chamberSize, edge, halfway, order, overlap, pace, path, piston, portShare, pulses, second, sideGap, spread, steps, strokeOf, tipSpeed } from '../demo/facts.js'
 const engines = cars.map((e) => ({ ...e, facts: facts(e.id, specs[e.id]) }))
 const S = specs, same = (a, v) => a.every((x) => Math.abs(x - v) < 1e-6)
 let failed = 0
@@ -81,6 +81,16 @@ ok(race8.join === 0 && overlap(race8) > 50 && race8.boreStroke > 1.2, 'race flat
 ok(S.v12.evoDeg > 120 && Math.abs(S.v12.litres / 12 - four.litres / 4) < .015, 'v12 pushes and cylinder size')
 ok(old12.join === 0 && edge(old12) * 12 > edge(S.v8) * 8 && old12.litres < S.v8.litres * .8 && pace(old12) < pace(S.v8) && old12.redlineRpm > S.v8.redlineRpm, 'classic V12')
 ok(Math.abs(12 * Math.log2(race12.idleRpm / 10 / 146.83)) < .6, 'race V12 idle note'); ok(race12.redlineRpm / 5 > 2000 && race12.redlineRpm * .3 < 5000, 'race V12 overtones'); ok(race12.litres / 12 < .33 && path(race12) < path(truck) / 2, 'race V12 size and pipe')
+
+// Rotaries.
+const ROTARY = ['rotary-2', 'rotary-2-race', 'rotary-4-race'], wide = S['rotary-4-race']
+for (const id of ROTARY) {
+  ok(S[id].rotary && S[id].valveHit === 0 && S[id].cylinders.every((c, i, a) => Math.abs(c.angle - (360 / a.length) * i) < 1e-6), `${id} even firing, no valves`)
+  ok(Math.abs(chamberSize(S[id]) - 0.65) < 1e-6, `${id} chamber size`); ok(tipSpeed(S[id]) > 20 && tipSpeed(S[id]) < 50, `${id} tip speed`)
+}
+ok(ROTARY.slice(0, 2).every((id) => pulses(S[id]) === 2) && pulses(wide) === 4, 'rotor counts')
+ok(portShare(S['rotary-2']) > 5 && S['rotary-2'].ivoDeg > S['rotary-2'].evcDeg && S['rotary-2'].bridge === 0, 'street rotary ports')
+ok(S['rotary-2-race'].bridge > 0 && S['rotary-2-race'].evcDeg > 300, 'race slot opens before the exhaust closes'); ok(wide.redlineRpm * 4 / 60 > 440, 'four-rotor note')
 
 // Tags and causes in compare.
 ok(S.v8.join === 1 && spread(S.v8) > .1, 'v8 cross pipe, uneven headers')

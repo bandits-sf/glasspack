@@ -70,7 +70,7 @@ function moment() {
 function tell(next) {
   const m = moment(), t = performance.now()
   if (!next && (m === topic || t - since < hold)) return
-  const fresh = (f) => !seen.has(f[1]), all = changed(design) ? facts('') : engine.facts // the rest tells about the engine as it was
+  const fresh = (f) => !seen.has(f[1]), all = changed(design) ? facts('', specs[engine.id]) : engine.facts // the rest tells about the engine as it was
   let pick = all.find((f) => f[0] === (seen.size ? m : 'open') && fresh(f))
   if (!pick && next) {
     pick = all.find((f) => f[0] === 'any' && fresh(f)) || all.find(fresh)
@@ -176,9 +176,8 @@ function showGroup(g) {
   const cars = g.cars.map(byId), words = { shared: [], cars: {}, rows: [], ...compare[g.id] }
   const say = (e, k) => esc(words.cars[e.id]?.[k] ?? '')
   const equal = (r) => cars.every((_, i) => amount(r, i) === amount(r, 0))
-  $('view').setAttribute('aria-label', `An abstract ${g.name}. One bar per cylinder, ${cars[0].count} in all, moving in firing order.`)
   fill('cars', cars, (e) => `<button data-id="${e.id}"><i style="--c:${e.ground}"></i><span>${esc(e.name.replace('-', '\u2011'))}</span></button>`)
-  text('same', `What all three ${/six$/.test(g.name) ? g.name.toLowerCase() + 'es' : /four$/.test(g.name) ? g.name.toLowerCase() + 's' : g.name + 's'} share`)
+  text('same', `What all three ${g.id === 'rotary' ? 'rotaries' : /six$/.test(g.name) ? g.name.toLowerCase() + 'es' : /four$/.test(g.name) ? g.name.toLowerCase() + 's' : g.name + 's'} share`)
   fill('shared', [...words.shared.map(esc), ...words.rows.filter(equal).map((r) => `${esc(r.label)}: ${esc(amount(r, 0))}`)], (s) => `<li>${s}</li>`)
   $('same').hidden = !$('shared').childElementCount
   const line = (head, cells) => `<div role="row"><span role="rowheader">${head}</span>${cells}</div>`
@@ -231,8 +230,11 @@ function boosted() {
   ;[...$('boosts').children].forEach((b, i) => b.setAttribute('aria-pressed', i === at))
 }
 function draw() {
-  const own = toCar(design).cylinders
-  view.setEngine({ ...engine, redline: redline(), idle: idle(), cylinders: engine.cylinders.map((c, i) => (own ? [c[0], c[1], c[2], own[i].headerM] : c)) })
+  const own = toCar(design).cylinders, rotary = engine.layout === 'Rotary'
+  // A tuned rotary may have more or fewer rotors than the one it began as.
+  const cylinders = !own ? engine.cylinders : own.map((c, i) => (rotary ? [c.angle, 0, i + 1, c.headerM] : [...engine.cylinders[i].slice(0, 3), c.headerM])), n = cylinders.length
+  view.setEngine({ ...engine, redline: redline(), idle: idle(), count: n, cylinders })
+  $('view').setAttribute('aria-label', rotary ? `A rotary engine with ${n} rotor${n > 1 ? 's' : ''}, seen from the front. The first turns in its housing, and each side lights up as it fires. One exhaust pipe per rotor.` : `An abstract ${group.name}. One bar per cylinder, ${n} in all, moving in firing order.`)
   view.still(); dirty = moving = true
 }
 function address() {

@@ -1,6 +1,6 @@
 // Turns the description of an engine into the number lists that the core takes, and says plainly what is wrong with it.
 import { cars, fields } from './data.js'
-const VERSIONS = { spec: 3, data: 1 } // of the lists in core/engine.h and core/car.h
+const VERSIONS = { spec: 4, data: 1 } // of the lists in core/engine.h and core/car.h
 const LEVELS = ['exhaust', 'intake', 'block', 'air', 'torque', 'unboosted']
 const close = (name, names) => {
   const far = (a, b) => { // letters to change
@@ -23,8 +23,8 @@ function list(part, of, where) {
 export function describe(car) {
   if (typeof car === 'string') car = { base: car }
   if (!car || typeof car !== 'object') throw new TypeError('Name an engine, such as "v8", or pass { base: "v8", litres: 6.2 }.')
-  // A whole record. One saved before version 2 has no backfire, one before version 3 no turbo or supercharger.
-  if (car.engine && car.cylinders && car.driving) return { ...car, engine: { afterfire: 0, afterfireMs: 4, afterfireHz: 3000, afterfireRing: 1, charger: 0, boostBar: 0.8, wheelMm: 60, chargeL: 5, reliefMm: 30, reliefVent: 1, whistle: 1, boostNoise: 1, ...car.engine } }
+  // A whole record. One saved before version 2 has no backfire, one before version 3 no turbo or supercharger, one before version 4 pistons.
+  if (car.engine && car.cylinders && car.driving) return { ...car, engine: { afterfire: 0, afterfireMs: 4, afterfireHz: 3000, afterfireRing: 1, charger: 0, boostBar: 0.8, wheelMm: 60, chargeL: 5, reliefMm: 30, reliefVent: 1, whistle: 1, boostNoise: 1, rotary: 0, bridge: 0, ...car.engine } }
   const { base = 'v8', cylinders, ...changes } = car, from = cars[base]
   if (!from) throw new RangeError(`There is no engine "${base}".${close(base, Object.keys(cars))} There are: ${Object.keys(cars).join(', ')}.`)
   const record = { ...from, engine: { ...from.engine }, driving: { ...from.driving }, cylinders: cylinders ?? from.cylinders }
@@ -43,7 +43,8 @@ export function pack(record, rate) {
   const { engine, cylinders, levels } = record
   // Asking for backfire is enough. Without a crackle of its own the engine gets one that feeds it.
   const driving = engine.afterfire > 0 && !record.driving.crackleSeconds ? { ...record.driving, crackleThrottle: 0.2, crackleShare: 1, crackleSpark: 0.7, crackleSeconds: 1.8 } : record.driving
-  if (!(cylinders.length >= 1 && cylinders.length <= 12)) throw new RangeError(`There are ${cylinders.length} cylinders. An engine has 1 to 12.`)
+  const [parts, most] = engine.rotary >= 0.5 ? ['rotors', 4] : ['cylinders', 12]
+  if (!(cylinders.length >= 1 && cylinders.length <= most)) throw new RangeError(`There are ${cylinders.length} ${parts}. An engine has 1 to ${most}.`)
   if (!Number.isInteger(driving.gears)) throw new RangeError(`gears is ${driving.gears}. It must be a whole number from 1 to 8.`)
   for (let i = 1; i <= driving.gears; i++) {
     const ratio = driving[`gear${i}`], most = i > 1 ? driving[`gear${i - 1}`] : Infinity

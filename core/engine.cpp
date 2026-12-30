@@ -80,7 +80,7 @@ int engine_road(Engine *e, float speed, int gear, float shaft) {
 }
 float engine_torque(Engine *e) { return e->source.torque; }
 float engine_peak(Engine *e) { return e->source.peak; }
-float engine_angle(Engine *e) { return e->source.phase; }
+float engine_angle(Engine *e) { return e->source.phase / e->source.pace; }
 float engine_cam(Engine *e) { return e->source.secondCams(); }
 float engine_burst(Engine *e) { return e->source.takeBurst(); }
 const float *engine_probe(Engine *e) { return e->source.probe; }

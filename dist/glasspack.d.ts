@@ -1,5 +1,5 @@
 // Made by web/build.mjs from the C++ headers and web/types.d.ts.
-export type EngineName = 'boxer-4-aircooled' | 'boxer-4-even' | 'boxer-4' | 'flat-6-aircooled' | 'flat-6-race' | 'flat-6' | 'inline-4-cam' | 'inline-4-rally' | 'inline-4' | 'inline-6-classic' | 'inline-6-race' | 'inline-6' | 'v10-highrev' | 'v10-sport' | 'v10-truck' | 'v12-classic' | 'v12-race' | 'v12' | 'v6-oddfire' | 'v6-sport' | 'v6' | 'v8-flat-race' | 'v8-flat-tourer' | 'v8-flat' | 'v8-race' | 'v8-truck' | 'v8'
+export type EngineName = 'boxer-4-aircooled' | 'boxer-4-even' | 'boxer-4' | 'flat-6-aircooled' | 'flat-6-race' | 'flat-6' | 'inline-4-cam' | 'inline-4-rally' | 'inline-4' | 'inline-6-classic' | 'inline-6-race' | 'inline-6' | 'rotary-2-race' | 'rotary-2' | 'rotary-4-race' | 'v10-highrev' | 'v10-sport' | 'v10-truck' | 'v12-classic' | 'v12-race' | 'v12' | 'v6-oddfire' | 'v6-sport' | 'v6' | 'v8-flat-race' | 'v8-flat-tourer' | 'v8-flat' | 'v8-race' | 'v8-truck' | 'v8'
 export type Place = 'outside' | 'inside' | 'tunnel'
 export type Part = 'exhaust' | 'intake' | 'block' | 'air'
 
@@ -33,7 +33,7 @@ export interface Dimensions {
   ivCount: number
   /** Intake valve lift. Sets the strength of the intake pulse. 4 to 18 mm. */
   ivLiftMm: number
-  /** Intake opens. Earlier lets burnt gas into the runner: rougher idle. 290 to 370 deg. */
+  /** Intake opens. Earlier lets burnt gas into the runner: rougher idle. 290 to 400 deg. */
   ivoDeg: number
   /** Intake closes. Later moves the torque and the intake note up the rev range. 540 to 660 deg. */
   ivcDeg: number
@@ -121,7 +121,7 @@ export interface Dimensions {
   evo2Deg: number
   /** Second set: exhaust closes. 340 to 430 deg. */
   evc2Deg: number
-  /** Second set: intake opens. 290 to 370 deg. */
+  /** Second set: intake opens. 290 to 400 deg. */
   ivo2Deg: number
   /** Second set: intake closes. Later fills better at high revs only. 540 to 660 deg. */
   ivc2Deg: number
@@ -155,6 +155,10 @@ export interface Dimensions {
   whistle: number
   /** Loudness of the air in a turbo or supercharger: rush, blowoff and flutter. 0 to 3 ratio. */
   boostNoise: number
+  /** Rotary engine. Each row below is then a rotor, up to 4, and litres counts one chamber of each. Valves are ports without lift or tick. Give their angles and those of the burn as two thirds of the turn of the shaft. 0 to 1 0 no, 1 yes. */
+  rotary: number
+  /** Race port of a rotary: this share of the intake is a slot that opens 90 degrees of the shaft before exhaust top. The idle misses and goes brap. 0 to 1 share. */
+  bridge: number
 }
 /** The car around the engine: weight, gears, limiter, crackle. */
 export interface Driving {
@@ -200,7 +204,7 @@ export interface Driving {
   gear8: number
 }
 export interface Cylinder {
-  /** Firing angle. The spacing sets the beat. 0 to 719.9 deg. */
+  /** Firing angle. The spacing sets the beat. A rotor fires once a turn, so 0 and 180 for two. 0 to 719.9 deg. */
   angle: number
   /** Which collector the header joins. 0 to 1 0 A, 1 B. */
   side: number
@@ -241,7 +245,7 @@ export interface State {
   limiter: boolean
   /** On the second set of cams, for an engine that has one. */
   cam: boolean
-  /** Crank angle, 0 to 720 degrees. */
+  /** Crank angle, 0 to 720 degrees. Of a rotary the angle of the shaft, 0 to 1080. */
   angle: number
   /** Strongest exhaust burst since the last report, 0 to 1. */
   pop: number

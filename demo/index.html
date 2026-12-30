@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Glasspack: live engine sound for games</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7a33'/%3E%3Cpath d='M8 18v8M13.3 11v15M18.7 11v15M24 18v8' stroke='%23fff' stroke-width='3.6'/%3E%3Cpath d='M8 6v12M13.3 6v5M18.7 6v5M24 6v12' stroke='%23fff' stroke-opacity='.35' stroke-width='3.6'/%3E%3C/svg%3E">
-<meta name="description" content="Live engine sound for games. Drive 27 engines, from an inline four to a V12, with every sample computed in your browser.">
+<meta name="description" content="Live engine sound for games. Drive 30 engines, from an inline four to a V12 and a four-rotor, with every sample computed in your browser.">
 <link rel="canonical" href="https://glasspack.vercel.app/">
 <meta property="og:title" content="Glasspack: live engine sound for games">
-<meta property="og:description" content="Drive 27 engines in your browser. Every sample is computed as you play.">
+<meta property="og:description" content="Drive 30 engines in your browser. Every sample is computed as you play.">
 <meta property="og:image" content="https://glasspack.vercel.app/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -86,7 +86,7 @@
 <section id="use" tabindex="-1"><div>
   <div>
     <h2 id="use-title">Put this engine in your game</h2>
-    <p>Glasspack is one JavaScript file with 27 engines inside and nothing to install. It computes the gas moving through cylinders, valves and pipes, so there are no recordings to license, loop or blend.</p>
+    <p>Glasspack is one JavaScript file with 30 engines inside and nothing to install. It computes the gas moving through cylinders, valves and pipes, so there are no recordings to license, loop or blend.</p>
     <p>Send it speed and throttle from your own physics, or let it handle the clutch, gears and rev limiter. The project includes a guide for AI coding tools.</p>
     <a class="link full" href="https://github.com/bandits-sf/glasspack"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-1-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.7 3.9.3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 0z"/></svg>Get it on GitHub</a>
   </div>
@@ -105,6 +105,7 @@
   <div class="two">
     <h2>One bar for every cylinder</h2>
     <div><p>The bars stand the way the cylinders do: angled banks for a V, a row for an inline engine, opposed pairs for a boxer or flat six. Each one swells when its cylinder fires, in the engine’s real firing order, and sends its exhaust outward. The pale end of a bar is longer when that car has longer pipes. The motion is slowed down so you can follow it.</p>
+    <p>A rotary is seen from the front, to scale. The rotors stand behind each other, so only the first one shows, and each has its own exhaust pipe. The shaft in the middle turns three times while the rotor turns once, and the tips never leave the wall. A side lights up on the right when it burns, pushes at the top, and empties into the pipe at the upper left.</p>
     <p>The bars thin out when the fuel cuts, at the limiter and on upshifts. The whole form leans when the engine speeds up or slows down. Nothing you hear is a recording. Your browser computes every sample.</p></div>
   </div>
 </div></details></section>

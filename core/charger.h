@@ -92,7 +92,8 @@ struct Charger {
         inducer = wheels * .5f * face, eye = .5f * d, seat = f[reliefMm] * .001f;
         column = inducer / 1.2f; // the pipes on both sides hold it, so it turns round smoothly
         stiff = 1.4f * R * 330 / (f[chargeL] * .001f);
-        const float fill = .5f * f[litres] * .001f * .95f * (1 + target / P0) * 300 / 312; // m3 per turn. K, outside and in the cylinders
+        const float draws = f[rotary] >= .5f ? .88f : .5f; // share of the litres that a turn takes in
+        const float fill = draws * f[litres] * .001f * .95f * (1 + target / P0) * 300 / 312; // m3 per turn. K, outside and in the cylinders
         scale = .262f * fill * redline / 60 * P0 / (R * 300);
         // The housing of a turbine fits the gas of the engine, so a large wheel does not get a larger one than that. Above
         // .8 bar it has to be tighter, and above 1.4 more so, or the gas would not press hard enough on the wheel to hold the
@@ -100,6 +101,8 @@ struct Charger {
         const float tight = target > .8e5f ? (P0 + .8e5f) / (P0 + target) : 1;
         const float fit = 1.05f * scale / (wheels * .07f * tip) * tight * (tight < .762f ? tight : .762f);
         throat = .2f * (face < fit ? face : fit);
+        // The ports of a rotary overlap. Against an exhaust that is all but stopped it would breathe that in and never fire.
+        if (f[rotary] >= .5f && throat < .2f * .45f * fit) throat = .2f * .45f * fit;
         valve = .7f * bore(f[reliefMm]);
         share = best / wheels, maze = target / share;
         inertia = wheels * 51 * d * d * d * d * d; // 60 mm across weighs in at 4e-5

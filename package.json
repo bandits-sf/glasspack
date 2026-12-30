@@ -1,7 +1,7 @@
 {
   "name": "glasspack",
   "version": "0.1.0",
-  "description": "Live engine sound for games. 27 engines in one file, computed as you play, with no recordings.",
+  "description": "Live engine sound for games. 30 engines in one file, computed as you play, with no recordings.",
   "license": "MIT",
   "type": "module",
   "exports": { ".": { "types": "./dist/glasspack.d.ts", "default": "./dist/glasspack.js" } },

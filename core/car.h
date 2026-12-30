@@ -58,7 +58,7 @@ S(torque, "share", "Torque through the clutch over the engine's peak torque.") \
 S(clutch, "0..1", "How far the clutch is closed, 0 while it slips.") \
 S(fuel, "0..1", "Fuel the cylinders get. While the limiter cuts, what the dropped firings get.") \
 S(cam, "0 or 1", "1 on the second set of cams.") \
-S(angle, "deg", "Crank angle, 0..720.") \
+S(angle, "deg", "Crank angle, 0..720. Of a rotary that of the shaft, 0..1080.") \
 S(pop, "0..1", "Strongest exhaust burst since the last car_state or engine_burst.")
 // clang-format on
 #define CAR_INDEX(name, unit, note) CAR_##name,
