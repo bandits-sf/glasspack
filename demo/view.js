@@ -1,18 +1,20 @@
 // An abstract engine for the demo page: one bar per cylinder, laid out as the real banks are.
 // Bars slide with the crank, a burn fills the bar to its full width, then a slug leaves outward.
-// A rotary shows its housings instead, with the rotors turning in them.
+// A rotary shows its front rotor instead, turning in its housing, and one exhaust pipe for each rotor.
 // Only the ground, the ink and mixes of the two are used.
 
 // The rotary is drawn to scale. E: how far the middle of a rotor is off that of the shaft. A tip is 7 times as far from the
 // middle of its rotor, as in the core. The shaft turns three times while a rotor turns once.
 //
-//   pipe | |  ______
-//        | |/   /\   \     The rotor turns to the left. Each of its sides burns on the right, where the plugs are, pushes at
-//         \   /    \  \    the top, empties through the port at the upper left, breathes in at the lower left and squeezes
-//          ) /______\ (    at the bottom.
-//         /           /
+//           ________
+//  ________/  /\    \     The rotor turns to the left. Each of its sides burns on the right, where the plugs are, pushes at
+//  ________  /  \    \    the top, empties through the port at the upper left, breathes in at the lower left and squeezes
+//  _______ )/____\  (     at the bottom. The other rotors stand behind it, so only their pipes show, below the first.
+//  _______/          \
 //         \__________/
-const E = 0.1, TIP = 7 * E, WALL = 0.1, FLANK = 4.8 * E, APART = 1.6, PORT = [35, 47], PIPE = -0.543
+const E = 0.1, TIP = 7 * E, WALL = 0.1, FLANK = 4.8 * E, BORE = 2.6 * E, PORT = [35, 47]
+// The height of the first pipe, which is that of the port, and the step to the next.
+const PIPE = -0.474, BELOW = 0.2
 const HALF = TIP * Math.sin(Math.PI / 3), RISE = FLANK - TIP / 2, ROUND = (HALF ** 2 + RISE ** 2) / (2 * RISE), LEAN = Math.asin(HALF / ROUND)
 const rad = (deg) => (deg * Math.PI) / 180
 // Angles run from the top to the left, as the rotor turns.
@@ -27,30 +29,30 @@ const housing = (c, x, y, u, from, to) => {
 const middle = (x, y, u, deg) => [x - E * Math.sin(rad(3 * deg)) * u, y - E * Math.cos(rad(3 * deg)) * u]
 // One side of it, between two tips. at: where that side faces. The curve just clears the waist of the housing.
 const flank = (c, x, y, u, at) => c.arc(x + (ROUND - FLANK) * Math.sin(rad(at)) * u, y + (ROUND - FLANK) * Math.cos(rad(at)) * u, ROUND * u, along(at) + LEAN, along(at) - LEAN, true)
-function rotorPath(c, x, y, u, deg, hole) {
+function rotor(c, x, y, u, deg) {
   const [mx, my] = middle(x, y, u, deg)
   c.beginPath()
   for (const k of [0, 1, 2]) flank(c, mx, my, u, deg + 60 + 120 * k)
-  c.closePath()
-  hole(mx, my)
+  c.closePath(); c.moveTo(mx + BORE * u, my); c.arc(mx, my, BORE * u, 0, 6.2832); c.fill('evenodd')
 }
-// The gear inside a rotor has 18 teeth and rolls around a fixed one with 12, which makes the shaft turn three times as fast.
-const gear = (c, x, y, r, tooth, n, deg) => {
-  for (let i = 0; i < 4 * n; i++) {
-    const a = rad(deg + (360 / n) * ((i >> 2) + [-0.32, -0.16, 0.16, 0.32][i & 3])), at = r + (i & 3 && (i & 3) < 3 ? tooth : -tooth)
-    c[i ? 'lineTo' : 'moveTo'](x - at * Math.sin(a), y - at * Math.cos(a))
-  }
-  c.closePath()
+// The shaft turns about the middle of the housing. Its lobe, on one side, carries the rotor around. A full round lobe
+// would look like an eye.
+function shaft(c, x, y, u, deg) {
+  const a = along(deg)
+  c.beginPath()
+  c.arc(x + E * Math.cos(a) * u, y + E * Math.sin(a) * u, BORE * u, a - 0.96, a + 0.96)
+  c.arc(x, y, 1.35 * E * u, a + 1.95, a - 1.95)
+  c.closePath(); c.moveTo(x + 0.7 * E * u, y); c.arc(x, y, 0.7 * E * u, 0, 6.2832); c.fill('evenodd')
 }
 // First tip of a rotor when its shaft is deg past the firing of its first side.
 const tipAt = (deg) => 210 + deg / 3
 const rotaryShape = (spec) => {
-  const n = spec.cylinders.length, runs = spec.cylinders.map((c) => c[3]), mean = runs.reduce((a, b) => a + b) / n
-  const rotors = spec.cylinders.map(([angle, , slot, run]) => ({ angle, x: (slot - (n + 1) / 2) * APART, tail: 0.06 + 0.26 * run, lag: run / mean }))
+  const runs = spec.cylinders.map((c) => c[3]), mean = runs.reduce((a, b) => a + b) / runs.length
   // What burns: three sides on each rotor, one for each turn of the shaft. x, y and a are where its exhaust gets out.
-  const bars = rotors.flatMap((r) => [0, 1, 2].map((side) => ({ rotor: r, turn: side, angle: r.angle + 360 * side, side: 0, a: 0, x: r.x + PIPE, y: -0.2, tail: r.tail, lag: r.lag })))
-  const top = 1 + Math.max(...rotors.map((r) => r.tail)), low = E + TIP + WALL
-  return { bars, rotors, cycle: 1080, rest: 130, wide: 0, cut: 0, x: 0, y: (low - top) / 2, w: (n - 1) * APART + 2 * (TIP - E + WALL), h: top + low }
+  const bars = spec.cylinders.flatMap(([angle, , slot, run]) => [0, 1, 2].map((side) => (
+    { angle: angle + 360 * side, side: 0, a: -Math.PI / 2, x: -0.2, y: PIPE + BELOW * (slot - 1), from: slot > 1 ? 0.62 : 0.5, tail: 0.06 + 0.26 * run, lag: run / mean })))
+  const left = 1 + Math.max(...bars.map((b) => b.tail)), right = TIP - E + WALL
+  return { bars, rotary: true, cycle: 1080, rest: 130, wide: 0, cut: 0, x: (right - left) / 2, y: 0, w: left + right, h: 2 * (E + TIP + WALL) }
 }
 const engineShape = (spec) => {
   if (spec.layout === 'Rotary') return rotaryShape(spec)
@@ -93,17 +95,16 @@ function barPath(c, b, cut, x, y, half, s0, s1) {
 
 // Draws the resting engine in a size by size square from 0,0. Transparent background.
 export function drawEngineIcon(ctx, spec, size, color) {
-  // A rotary shows one rotor here. More would be too small to tell.
-  const one = spec.layout === 'Rotary' && spec.cylinders[0], g = engineShape(one ? { ...spec, cylinders: [[one[0], 0, 1, one[3]]] } : spec), u = (size * 0.94) / Math.max(g.w, g.h)
+  const g = engineShape(spec), u = (size * 0.94) / Math.max(g.w, g.h)
   ctx.save()
   ctx.translate(size / 2 - g.x * u, size / 2 - g.y * u)
   ctx.fillStyle = ctx.strokeStyle = color
-  for (const r of g.rotors ?? []) {
-    ctx.globalAlpha = 0.3; barPath(ctx, { a: 0, side: 0 }, 0, (r.x + PIPE) * u, 0, 0.07 * u, 0.72 * u, (1 + r.tail) * u)
-    ctx.beginPath(); housing(ctx, r.x * u, 0, u, 0, 360); ctx.closePath(); ctx.lineWidth = WALL * u; ctx.stroke()
-    ctx.globalAlpha = 1; rotorPath(ctx, r.x * u, 0, u, tipAt(g.rest - r.angle), (x, y) => { ctx.moveTo(x + 2.4 * E * u, y); ctx.arc(x, y, 2.4 * E * u, 0, 6.2832) }); ctx.fill('evenodd')
-  }
-  for (const b of g.rotors ? [] : g.bars) {
+  if (g.rotary) {
+    ctx.globalAlpha = 0.3
+    for (let i = 0; i < g.bars.length; i += 3) { const b = g.bars[i]; barPath(ctx, b, 0, 0, b.y * u, 0.07 * u, (b.from + 0.16) * u, (1 + b.tail) * u) }
+    ctx.beginPath(); housing(ctx, 0, 0, u, 0, 360); ctx.closePath(); ctx.lineWidth = WALL * u; ctx.stroke()
+    ctx.globalAlpha = 1; rotor(ctx, 0, 0, u, tipAt(g.rest - g.bars[0].angle))
+  } else for (const b of g.bars) {
     ctx.globalAlpha = 0.3; barPath(ctx, b, g.cut, b.x * u, b.y * u, g.wide * 0.33 * u, 0, (1 + b.tail) * u)
     ctx.globalAlpha = 1; barPath(ctx, b, g.cut, b.x * u, b.y * u, g.wide * 0.33 * u, 0, barEnd(REST - b.angle) * u)
   }
@@ -146,33 +147,31 @@ export function createEngineView(canvas) {
     const past = clamp((tip / u - 1 - b.tail) / 0.12, 0, 1), dark = 1 - 0.6 * go
     ink(dark + (Math.min(dark, 0.27 - 0.1 * go) - dark) * past); barPath(c, b, g.cut, px, py, size, at, tip)
   }
-  function paintRotors(live, shake) {
-    const size = u * (0.8 + 0.2 * grow), wall = WALL * size * (0.65 + 0.35 * live)
-    const phase = (b) => (((turn - b.angle) % 1080) + 1080) % 1080
-    for (const [i, r] of g.rotors.entries()) {
+  function paintRotary(live, shake) {
+    const size = u * (0.8 + 0.2 * grow), wall = WALL * size * (0.65 + 0.35 * live), x = shake * Math.sin(turn * 0.37), bars = g.bars
+    const phase = (i) => (((turn - bars[i].angle) % 1080) + 1080) % 1080
+    for (let i = 0; i < bars.length; i += 3) {
+      const b = bars[i], y = b.y * size, end = (1 + b.tail) * size
+      if (beam > 0.02) { ink(0.12); barPath(c, b, 0, x, y, 0.07 * size, end, end + beam * far) }
+      ink(0.27); barPath(c, b, 0, x, y, 0.07 * size, 0.4 * size, end)
       // The oldest first, so that the newest puff goes on top.
-      const mine = g.bars.slice(3 * i, 3 * i + 3).sort((a, b) => phase(b) - phase(a)), pipe = { a: 0, side: 0, tail: r.tail }
-      const x = r.x * u + shake * Math.sin(turn * 0.37 + i * 2.4), out = x + PIPE * size, end = (1 + r.tail) * size
-      if (beam > 0.02) { ink(0.12); barPath(c, pipe, 0, out, 0, 0.07 * size, end, end + beam * far) }
-      ink(0.27); barPath(c, pipe, 0, out, 0, 0.07 * size, 0.4 * size, end)
-      for (const b of mine) slug(pipe, out, 0, 0.07 * size, 0.5, (phase(b) - 200) / (640 * (0.6 + 0.4 * b.lag)), amp[3 * i + b.turn] * energy)
-      // The housing, with a gap where the exhaust port is. The pipe behind it ends there.
-      ink(0.45); c.lineWidth = 2 * wall; c.beginPath(); housing(c, x, 0, size, PORT[1], 360 + PORT[0]); c.stroke()
-      const deg = tipAt(turn - r.angle), [mx, my] = middle(x, 0, size, deg)
-      for (const b of mine) {
-        const f = phase(b), a = amp[3 * i + b.turn] * energy, at = deg + 60 - 120 * b.turn
-        // It burns and pushes, empties through the port, breathes in, and squeezes what it got.
-        const full = f < 300 ? a * (1 - (f / 300) ** 2) * 1.5 : f < 600 ? 0.12 * a * (1 - (f - 300) / 300) : 0.2 * pull * energy * ((f - 600) / 480) ** 2
-        // Never as strong as the rotor, or the two would run together. It reaches under the rotor, so no seam shows.
-        ink(0.1 + 0.6 * Math.min(1, full))
-        c.beginPath(); housing(c, x, 0, size, at - 60, at + 60); c.lineTo(mx, my); c.closePath(); c.fill()
-      }
-      // Its teeth let the color of the housing through, so clear the middle first.
-      c.fillStyle = shade[0]; c.beginPath(); c.arc(mx, my, 3.4 * E * size, 0, 6.2832); c.fill()
-      ink(1); rotorPath(c, x, 0, size, deg, (gx, gy) => gear(c, gx, gy, 3 * E * size, 0.03 * size, 18, deg)); c.fill('evenodd')
-      // The fixed gear, with a hole for the shaft.
-      ink(0.6); c.beginPath(); gear(c, x, 0, 1.9 * E * size, 0.03 * size, 12, 0); c.moveTo(x + E * size, 0); c.arc(x, 0, E * size, 0, 6.2832); c.fill('evenodd')
+      for (const k of [i, i + 1, i + 2].sort((p, q) => phase(q) - phase(p))) slug(b, x, y, 0.07 * size, b.from, (phase(k) - 200) / (640 * (0.6 + 0.4 * b.lag)), amp[k] * energy)
     }
+    // The housing, with a gap where the exhaust port is. The first pipe ends there.
+    ink(0.45); c.lineWidth = 2 * wall; c.beginPath(); housing(c, x, 0, size, PORT[1], 360 + PORT[0]); c.stroke()
+    const deg = tipAt(turn - bars[0].angle), [mx, my] = middle(x, 0, size, deg)
+    for (const k of [0, 1, 2]) {
+      const f = phase(k), a = amp[k] * energy, at = deg + 60 - 120 * k
+      // It burns and pushes, empties through the port, breathes in, and squeezes what it got.
+      const full = f < 300 ? a * (1 - (f / 300) ** 2) * 1.5 : f < 600 ? 0.12 * a * (1 - (f - 300) / 300) : 0.2 * pull * energy * ((f - 600) / 480) ** 2
+      // Never as strong as the rotor, or the two would run together. It reaches under the rotor, so no seam shows.
+      ink(0.1 + 0.6 * Math.min(1, full))
+      c.beginPath(); housing(c, x, 0, size, at - 60, at + 60); c.lineTo(mx, my); c.closePath(); c.fill()
+    }
+    // The color of the sides would show through the rotor, so clear its middle first.
+    c.fillStyle = shade[0]; c.beginPath(); c.arc(mx, my, 1.1 * BORE * size, 0, 6.2832); c.fill()
+    ink(1); rotor(c, x, 0, size, deg)
+    ink(0.6); shaft(c, x, 0, size, 3 * deg)
   }
 
   function paint() {
@@ -187,7 +186,7 @@ export function createEngineView(canvas) {
     // It rocks about the foot of the form, as an engine does on its mounts.
     const cx = box.x + box.w / 2, foot = box.y + box.h * 0.85
     c.translate(cx, foot); c.rotate(tilt); c.translate(-g.x * u, box.y + box.h / 2 - foot - g.y * u)
-    if (g.rotors) paintRotors(live, shake)
+    if (g.rotary) paintRotary(live, shake)
     else for (let pass = 0; pass < 3; pass++)
       for (let i = 0; i < bars.length; i++) {
         const b = bars[i], f = (((turn - b.angle) % 720) + 720) % 720, a = amp[i] * energy

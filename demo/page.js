@@ -234,7 +234,7 @@ function draw() {
   // A tuned rotary may have more or fewer rotors than the one it began as.
   const cylinders = !own ? engine.cylinders : own.map((c, i) => (rotary ? [c.angle, 0, i + 1, c.headerM] : [...engine.cylinders[i].slice(0, 3), c.headerM])), n = cylinders.length
   view.setEngine({ ...engine, redline: redline(), idle: idle(), count: n, cylinders })
-  $('view').setAttribute('aria-label', rotary ? `A rotary engine with ${n} rotor${n > 1 ? 's' : ''}, turning in ${n > 1 ? 'their housings' : 'its housing'}. Each side lights up as it fires.` : `An abstract ${group.name}. One bar per cylinder, ${n} in all, moving in firing order.`)
+  $('view').setAttribute('aria-label', rotary ? `A rotary engine with ${n} rotor${n > 1 ? 's' : ''}, seen from the front. The first turns in its housing, and each side lights up as it fires. One exhaust pipe per rotor.` : `An abstract ${group.name}. One bar per cylinder, ${n} in all, moving in firing order.`)
   view.still(); dirty = moving = true
 }
 function address() {
